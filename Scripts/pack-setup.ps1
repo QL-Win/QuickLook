@@ -36,7 +36,7 @@ Write-Host ("Packing started {0:yyyy.MM.dd HH:mm:ss}" -f (Get-Date))
 Set-Location (Join-Path $PSScriptRoot "..\Build")
 
 if (-not (Test-Path ".\Package")) {
-    ThrowAndPause "Build\Package was not found. Build the MSI first."
+    ThrowAndPause "Build\Package was not found. Run pack-msi.ps1 first."
 }
 
 Write-Host "Removing old 7z package"
