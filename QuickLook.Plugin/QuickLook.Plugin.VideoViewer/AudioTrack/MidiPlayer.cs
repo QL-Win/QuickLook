@@ -87,9 +87,8 @@ internal class MidiPlayer : IDisposable, INotifyPropertyChanged
             _duration = TimeSpan.FromMilliseconds(metricTimeSpan.TotalMilliseconds);
             var durationString = new TimeTickToShortStringConverter().Convert(_duration.Ticks, typeof(string), null, CultureInfo.InvariantCulture).ToString();
 
-            if (_vp.buttonTime.Content is TextBlock timeText)
             {
-                timeText.Text = "00:00";
+                UpdateTimeDisplay();
                 _vp.metaLength.Text = durationString;
                 _vp.sliderProgress.IsSelectionRangeEnabled = false;
                 _vp.sliderProgress.SelectionEnd = 0L; // Unbinding
@@ -98,7 +97,7 @@ internal class MidiPlayer : IDisposable, INotifyPropertyChanged
                 _vp.sliderProgress.SetBinding(Slider.ValueProperty, new Binding(nameof(CurrentTicks)) // Rebinding
                 {
                     Source = this,
-                    Mode = BindingMode.TwoWay,
+                    Mode = BindingMode.OneWay,
                     UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged,
                 });
             }
@@ -137,6 +136,7 @@ internal class MidiPlayer : IDisposable, INotifyPropertyChanged
 
             _playback?.MoveToTime(new MetricTimeSpan(timeSpan));
             CurrentTicks = timeSpan.Ticks;
+            UpdateTimeDisplay();
 
             _playback?.Start();
             _vp.buttonPlayPause.Content = FontSymbols.Pause;
@@ -153,35 +153,10 @@ internal class MidiPlayer : IDisposable, INotifyPropertyChanged
         {
             _vp?.Dispatcher.Invoke(() =>
             {
-                if ((string)_vp?.buttonTime?.Tag == "Time")
+                if (_playback?.GetCurrentTime(TimeSpanType.Metric) is MetricTimeSpan currentMetric)
                 {
-                    if (_playback?.GetCurrentTime(TimeSpanType.Metric) is MetricTimeSpan metricTimeSpan)
-                    {
-                        var current = TimeSpan.FromMilliseconds(metricTimeSpan.TotalMilliseconds);
-                        var currentString = new TimeTickToShortStringConverter().Convert(current.Ticks, typeof(string), null, CultureInfo.InvariantCulture).ToString();
-
-                        CurrentTicks = current.Ticks;
-
-                        if (_vp?.buttonTime?.Content is TextBlock timeText)
-                        {
-                            timeText.Text = currentString;
-                        }
-                    }
-                }
-                else if ((string)_vp?.buttonTime?.Tag == "Length")
-                {
-                    if (_playback?.GetCurrentTime(TimeSpanType.Metric) is MetricTimeSpan metricTimeSpan)
-                    {
-                        var current = TimeSpan.FromMilliseconds(metricTimeSpan.TotalMilliseconds);
-                        var subtractString = new TimeTickToShortStringConverter().Convert(_duration.Ticks - current.Ticks, typeof(string), null, CultureInfo.InvariantCulture).ToString();
-
-                        CurrentTicks = current.Ticks;
-
-                        if (_vp?.buttonTime?.Content is TextBlock timeText)
-                        {
-                            timeText.Text = subtractString;
-                        }
-                    }
+                    CurrentTicks = TimeSpan.FromMilliseconds(currentMetric.TotalMilliseconds).Ticks;
+                    UpdateTimeDisplay();
                 }
             });
         };
@@ -192,6 +167,8 @@ internal class MidiPlayer : IDisposable, INotifyPropertyChanged
                 _playback.MoveToStart();
                 _vp.Dispatcher.Invoke(() =>
                 {
+                    CurrentTicks = 0;
+                    UpdateTimeDisplay();
                     _vp.buttonPlayPause.Content = FontSymbols.Play;
                 });
             }
@@ -200,6 +177,20 @@ internal class MidiPlayer : IDisposable, INotifyPropertyChanged
         _playback.Start();
         _vp.buttonPlayPause.Content = FontSymbols.Pause;
         _context.IsBusy = false;
+    }
+
+    // #########################
+    // # UpdateTimeDisplay     #
+    // #########################
+    // Path-UP v1.4.1: input is current position and MIDI duration in ticks.
+    // Output: elapsed / total text in the shared playback control.
+    private void UpdateTimeDisplay()
+    {
+        if (_vp == null) return;
+        var converter = new TimeTickToShortStringConverter();
+        var elapsed = converter.Convert(CurrentTicks, typeof(string), null, CultureInfo.InvariantCulture);
+        var total = converter.Convert(_duration.Ticks, typeof(string), null, CultureInfo.InvariantCulture);
+        _vp.playbackTimeText.Text = $"{elapsed} / {total}";
     }
 
     public event PropertyChangedEventHandler PropertyChanged;

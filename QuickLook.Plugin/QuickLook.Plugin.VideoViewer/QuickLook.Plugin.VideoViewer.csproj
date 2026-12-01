@@ -68,6 +68,8 @@
         <PackageReference Include="UTF.Unknown" Version="2.6.0" />
         <PackageReference Include="Melanchall.DryWetMidi" Version="8.0.3" />
         <PackageReference Include="TagLibSharp" Version="2.3.0" />
+        <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+        <PackageReference Include="NAudio.Core" Version="2.2.1" />
     </ItemGroup>
 
     <ItemGroup>

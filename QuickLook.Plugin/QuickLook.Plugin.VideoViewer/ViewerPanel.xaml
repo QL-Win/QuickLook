@@ -6,8 +6,8 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:mediakit="clr-namespace:WPFMediaKit.DirectShow.Controls;assembly=QuickLook.WPFMediaKit"
              x:Name="viewerPanel"
-             d:DesignHeight="300"
-             d:DesignWidth="500"
+             d:DesignHeight="360"
+             d:DesignWidth="580"
              mc:Ignorable="d">
     <UserControl.Resources>
         <ResourceDictionary>
@@ -64,7 +64,7 @@
                                       Color="#FF898989" />
                 </Image.Effect>
             </Image>
-            <Grid Grid.Column="1">
+            <Grid Grid.Column="1" Margin="0,0,12,38">
                 <Grid.Effect>
                     <DropShadowEffect BlurRadius="2"
                                       Opacity="0.7"
@@ -72,22 +72,26 @@
                                       Color="#B2FFFFFF" />
                 </Grid.Effect>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="70" />
+                    <RowDefinition Height="48" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="10" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <TextBlock x:Name="metaTitle"
+                           SizeChanged="MetaTitle_SizeChanged"
                            Grid.Row="1"
-                           MaxHeight="80"
+                           MaxHeight="36"
                            Padding="3"
                            FontSize="22"
                            LineHeight="28"
                            TextTrimming="CharacterEllipsis"
-                           TextWrapping="Wrap" />
+                           TextWrapping="NoWrap"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                 <TextBlock x:Name="metaArtists"
                            Grid.Row="3"
                            Padding="3"
@@ -107,8 +111,59 @@
                            Foreground="{DynamicResource WindowTextForeground}"
                            Text="{Binding ElementName=mediaElement, Path=MediaDuration, Converter={StaticResource TimeTickToShortStringConverter}}"
                            TextTrimming="CharacterEllipsis" />
-                <TextBlock x:Name="metaLyric"
+                <TextBlock x:Name="metaTechnical"
                            Grid.Row="6"
+                           Padding="3,8,3,3"
+                           FontSize="13"
+                           Foreground="{DynamicResource WindowTextForeground}"
+                           TextWrapping="Wrap"
+                           Visibility="Collapsed" />
+                <StackPanel x:Name="peakPanel" Grid.Row="7" Margin="3,5,5,2" Visibility="Collapsed" TextElement.Foreground="{DynamicResource WindowTextForeground}">
+                    <TextBlock x:Name="peakStatus" FontSize="10" Text="Playback peak" TextTrimming="CharacterEllipsis" ToolTip="Sampled QuickLook Windows audio session levels, not offline file peaks." />
+                    <Grid Height="13" Margin="0,2,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="43" />
+                            <ColumnDefinition Width="58" />
+                        </Grid.ColumnDefinitions>
+                        <Canvas x:Name="peakScale" Grid.Column="1" Height="13" SizeChanged="PeakScale_SizeChanged" IsHitTestVisible="False" />
+                        <TextBlock Grid.Column="3" Text="MAX" FontSize="9" TextAlignment="Right" />
+                    </Grid>
+                    <Grid x:Name="peakLeftRow" Margin="0,2,0,0" Height="15">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="43" />
+                            <ColumnDefinition Width="58" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="peakLabelL" Text="L" FontSize="10" VerticalAlignment="Center" />
+                        <Grid x:Name="peakTrackL" Grid.Column="1" Height="7" ClipToBounds="True" Background="#50000000" VerticalAlignment="Center">
+                            <Rectangle x:Name="peakFillL" Width="0" HorizontalAlignment="Left" Fill="#42C577" />
+                            <Rectangle x:Name="peakHoldL" Width="2" HorizontalAlignment="Left" Fill="#FFFFFFFF" Visibility="Collapsed" />
+                        </Grid>
+                        <TextBlock x:Name="peakValueL" Grid.Column="2" Text="—" FontSize="10" TextAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock x:Name="peakMaxL" Grid.Column="3" Text="—" FontSize="10" TextAlignment="Right" VerticalAlignment="Center" ToolTip="Maximum observed playback peak; red means digital full scale was reached." />
+                    </Grid>
+                    <Grid x:Name="peakRightRow" Margin="0,2,0,0" Height="15">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="43" />
+                            <ColumnDefinition Width="58" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="peakLabelR" Text="R" FontSize="10" VerticalAlignment="Center" />
+                        <Grid x:Name="peakTrackR" Grid.Column="1" Height="7" ClipToBounds="True" Background="#50000000" VerticalAlignment="Center">
+                            <Rectangle x:Name="peakFillR" Width="0" HorizontalAlignment="Left" Fill="#42C577" />
+                            <Rectangle x:Name="peakHoldR" Width="2" HorizontalAlignment="Left" Fill="#FFFFFFFF" Visibility="Collapsed" />
+                        </Grid>
+                        <TextBlock x:Name="peakValueR" Grid.Column="2" Text="—" FontSize="10" TextAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock x:Name="peakMaxR" Grid.Column="3" Text="—" FontSize="10" TextAlignment="Right" VerticalAlignment="Center" ToolTip="Maximum observed playback peak; red means digital full scale was reached." />
+                    </Grid>
+                </StackPanel>
+                <TextBlock x:Name="metaLyric"
+                           Grid.Row="8"
+                           TextTrimming="CharacterEllipsis"
                            Margin="0,0,8,0"
                            Padding="3"
                            FontSize="14"
@@ -221,38 +276,57 @@
                         </Style>
                     </Button.Style>
                 </Button>
-                <Button x:Name="buttonTime"
-                        Width="NaN"
-                        MinWidth="37"
-                        DockPanel.Dock="Right"
-                        Style="{StaticResource ControlButtonStyle}"
-                        Tag="Time"
-                        ToolTip="Time Elapsed/Remaining">
-                    <TextBlock VerticalAlignment="Center"
-                               FontFamily="{Binding ElementName=viewerPanel, Path=FontFamily}"
-                               FontSize="11"
-                               Foreground="{DynamicResource CaptionButtonIconForeground}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
+                <TextBlock x:Name="playbackTimeText" DockPanel.Dock="Right"
+                           Margin="5,0,3,0"
+                           VerticalAlignment="Center"
+                           FontFamily="{Binding ElementName=viewerPanel, Path=FontFamily}"
+                           FontSize="11"
+                           Foreground="{DynamicResource CaptionButtonIconForeground}"
+                           ToolTip="Elapsed / Total">
+                    <TextBlock.Text>
+                        <MultiBinding StringFormat="{}{0} / {1}">
+                            <Binding ElementName="mediaElement" Path="MediaPosition" Converter="{StaticResource TimeTickToShortStringConverter}" FallbackValue="00:00" />
+                            <Binding ElementName="mediaElement" Path="MediaDuration" Converter="{StaticResource TimeTickToShortStringConverter}" FallbackValue="00:00" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
+                <Grid VerticalAlignment="Center" Height="24">
+                    <local:MiniWaveform x:Name="miniWaveform" Margin="5,0" Height="22"
+                                        IsHitTestVisible="False" Visibility="Collapsed" />
+                    <Slider x:Name="sliderProgress"
+                            Delay="1" LargeChange="1" SmallChange="1"
+                            PreviewMouseMove="WaveformHover_MouseMove"
+                            MouseLeave="WaveformHover_MouseLeave"
+                            Maximum="{Binding ElementName=mediaElement, Path=MediaDuration}"
+                            Value="{Binding MediaPosition, ElementName=mediaElement}">
+                        <Slider.Style>
+                            <Style TargetType="Slider" BasedOn="{StaticResource PositionSliderStyle}">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding ElementName=buttonTime, Path=Tag}" Value="Time">
-                                        <Setter Property="Text" Value="{Binding ElementName=mediaElement, Path=MediaPosition, Converter={StaticResource TimeTickToShortStringConverter}}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding ElementName=buttonTime, Path=Tag}" Value="Length">
-                                        <Setter Property="Text" Value="{Binding ElementName=mediaElement, Path=MediaDuration, Converter={StaticResource TimeTickToShortStringConverter}}" />
+                                    <DataTrigger Binding="{Binding Visibility, ElementName=miniWaveform}" Value="Visible">
+                                        <Setter Property="MinHeight" Value="24" />
+                                        <Setter Property="MaxHeight" Value="24" />
+                                        <Setter Property="Height" Value="24" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Slider">
+                                                    <Border Background="Transparent">
+                                                        <Track x:Name="PART_Track">
+                                                            <Track.Thumb>
+                                                                <Thumb Width="10" Height="10" VerticalAlignment="Center"
+                                                                       Focusable="False" OverridesDefaultStyle="True"
+                                                                       Template="{StaticResource PositionSliderThumbTemplate}" />
+                                                            </Track.Thumb>
+                                                        </Track>
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </Button>
-                <Slider x:Name="sliderProgress"
-                        Delay="1"
-                        LargeChange="1"
-                        Maximum="{Binding ElementName=mediaElement, Path=MediaDuration}"
-                        SmallChange="1"
-                        Style="{StaticResource PositionSliderStyle}"
-                        Value="{Binding MediaPosition, ElementName=mediaElement}" />
+                        </Slider.Style>
+                    </Slider>
+                </Grid>
             </DockPanel>
         </Grid>
         <Grid x:Name="volumeSliderLayer"
