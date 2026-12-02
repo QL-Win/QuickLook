@@ -107,7 +107,12 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
             if (_wasPlaying) mediaElement.Play();
         };
 
-        PreviewMouseWheel += (_, e) => ChangeVolume(e.Delta / 120d * 0.04d);
+        PreviewMouseWheel += (_, e) =>
+        {
+            // Let the metadata scroll region handle the wheel when it has overflow.
+            if (metadataScroll.IsMouseOver && metadataScroll.ScrollableHeight > 0) return;
+            ChangeVolume(e.Delta / 120d * 0.04d);
+        };
     }
 
     private partial void LoadAndInsertGlassLayer();

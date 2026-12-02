@@ -64,7 +64,10 @@
                                       Color="#FF898989" />
                 </Image.Effect>
             </Image>
-            <Grid Grid.Column="1" Margin="0,0,12,38">
+            <ScrollViewer x:Name="metadataScroll" Grid.Column="1" Margin="0,0,12,38"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False" ClipToBounds="True">
+            <Grid>
                 <Grid.Effect>
                     <DropShadowEffect BlurRadius="2"
                                       Opacity="0.7"
@@ -80,7 +83,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <TextBlock x:Name="metaTitle"
                            SizeChanged="MetaTitle_SizeChanged"
@@ -171,6 +174,7 @@
                            TextWrapping="Wrap"
                            Visibility="Collapsed" />
             </Grid>
+            </ScrollViewer>
         </Grid>
 
         <Grid x:Name="videoControlContainer"

@@ -73,6 +73,8 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Remove="WaveformWorker\**\*.cs" />
+        <ProjectReference Include="WaveformWorker\QuickLook.WaveformWorker.csproj" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\..\QuickLook.Common\QuickLook.Common.csproj">
             <Project>{85FDD6BA-871D-46C8-BD64-F6BB0CB5EA95}</Project>
             <Name>QuickLook.Common</Name>
@@ -226,5 +228,17 @@
             <Link>Properties\GitVersion.cs</Link>
         </Compile>
     </ItemGroup>
+
+    <!-- Ship the isolated decoder with the plugin; MSI/ZIP packaging harvests this output directory. -->
+    <Target Name="CopyWaveformWorker" AfterTargets="Build">
+        <MSBuild Projects="WaveformWorker\QuickLook.WaveformWorker.csproj" Targets="GetTargetPath"
+                 Properties="Configuration=$(Configuration);Platform=$(Platform)">
+            <Output TaskParameter="TargetOutputs" ItemName="_WaveformWorker" />
+        </MSBuild>
+        <Error Condition="!Exists('%(_WaveformWorker.Identity)')" Text="Waveform worker was not built." />
+        <Copy SourceFiles="@(_WaveformWorker)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+        <Copy Condition="Exists('%(_WaveformWorker.Identity).config')"
+              SourceFiles="@(_WaveformWorker->'%(Identity).config')" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    </Target>
 
 </Project>

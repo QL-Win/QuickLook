@@ -1,7 +1,6 @@
-﻿// Path-UP Audio Metadata 1.4.0 | Frantisek Zustin, Path-UP s.r.o.
+﻿// Path-UP Audio Metadata 1.4.2 | Frantisek Zustin, Path-UP s.r.o.
 // Contact: Path-UP s.r.o. | GPL-3.0-or-later.
-// Build: Build-AudioMetadata-1.4.0.ps1; .NET Framework 4.6.2, NAudio 2.2.1.
-using NAudio.Wave;
+// Build: MSBuild; .NET Framework 4.6.2, NAudio 2.2.1.
 using System;
 using System.Diagnostics;
 using System.Globalization;
@@ -143,47 +142,75 @@ public partial class ViewerPanel
     }
 
     // ######## ReadWaveform ########
-    // Input: local audio path, cancellation. Output: full-file peak envelope or null.
-    // Memory is constant: 240 bins + 64 KiB PCM buffer. No audio playback from this reader.
+    // Input: audio path and cancellation token. Output: 240 peak bins or null.
+    // Isolate synchronous decoder and file I/O in a child process. The caller
+    // retains WaveformGate until this method has confirmed process exit.
     private static float[] ReadWaveform(string path, CancellationToken token)
     {
         const int bins = 240;
-        const long maximumDecodedBytes = 256L * 1024 * 1024;
-        if (new FileInfo(path).Length > maximumDecodedBytes) return null;
+        const int timeoutMilliseconds = 8000;
         token.ThrowIfCancellationRequested();
+
+        string directory = Path.GetDirectoryName(typeof(ViewerPanel).Assembly.Location);
+        string executable = Path.Combine(directory, "QuickLook.WaveformWorker.exe");
+        // Windows file names cannot contain quotes; reject invalid inputs defensively.
+        if (path.IndexOf('"') >= 0 || !File.Exists(executable)) return null;
+
         var watch = Stopwatch.StartNew();
-        using (var reader = new MediaFoundationReader(path))
+        using (var process = new Process())
         {
-            var format = reader.WaveFormat;
-            if (format.Encoding != WaveFormatEncoding.Pcm || format.BitsPerSample != 16 || format.Channels < 1 || format.BlockAlign != format.Channels * 2 || format.BlockAlign > 65536) return null;
-            if (reader.TotalTime.TotalMinutes > 20 || reader.Length <= 0 || reader.Length > maximumDecodedBytes) return null;
-            long expectedFrames = Math.Max(1, reader.Length / format.BlockAlign);
-            var peaks = new float[bins];
-            var buffer = new byte[65536 - 65536 % format.BlockAlign];
-            long frame = 0;
-            while (true)
+            process.StartInfo = new ProcessStartInfo
             {
-                token.ThrowIfCancellationRequested();
-                if (watch.Elapsed.TotalSeconds > 8 || frame * format.BlockAlign > maximumDecodedBytes) return null;
-                int count = reader.Read(buffer, 0, buffer.Length);
-                if (count == 0) break;
-                if (count % format.BlockAlign != 0) return null;
-                for (int i = 0; i < count; i += format.BlockAlign, frame++)
+                FileName = executable,
+                Arguments = "\"" + path + "\"",
+                WorkingDirectory = directory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true
+            };
+
+            if (!process.Start()) return null;
+            try
+            {
+                while (!process.WaitForExit(40))
                 {
-                    int bin = (int)Math.Min(bins - 1, frame * bins / expectedFrames);
-                    int peak = 0;
-                    for (int channel = 0; channel < format.Channels; channel++)
-                    {
-                        int j = i + channel * 2;
-                        int value = (short)(buffer[j] | (buffer[j + 1] << 8));
-                        peak = Math.Max(peak, Math.Abs(value));
-                    }
-                    peaks[bin] = Math.Max(peaks[bin], peak / 32768f);
+                    token.ThrowIfCancellationRequested();
+                    if (watch.ElapsedMilliseconds >= timeoutMilliseconds) return null;
                 }
+                token.ThrowIfCancellationRequested();
+                if (watch.ElapsedMilliseconds >= timeoutMilliseconds || process.ExitCode != 0) return null;
+
+                // The worker writes only 960 bytes, below the pipe buffer capacity.
+                // Reading after exit cannot block on the decoder.
+                var peaks = new float[bins];
+                using (var reader = new BinaryReader(process.StandardOutput.BaseStream))
+                {
+                    for (int i = 0; i < bins; i++)
+                    {
+                        float peak = reader.ReadSingle();
+                        if (float.IsNaN(peak) || float.IsInfinity(peak) || peak < 0 || peak > 1)
+                            return null;
+                        peaks[i] = peak;
+                    }
+                    if (reader.BaseStream.ReadByte() != -1) return null;
+                }
+                return peaks;
             }
-            // Avoid misleading alignment if the decoder's duration estimate is substantially wrong.
-            if (frame == 0 || Math.Abs((double)frame / expectedFrames - 1) > 0.05) return null;
-            return peaks;
+            finally
+            {
+                // Do not release the single-worker gate merely on cancellation.
+                // If termination fails, retain the gate until natural process exit.
+                try
+                {
+                    if (!process.HasExited) process.Kill();
+                }
+                catch (InvalidOperationException) { }
+                catch (System.ComponentModel.Win32Exception ex)
+                {
+                    Debug.WriteLine("QuickLook waveform worker termination: " + ex.Message);
+                }
+                process.WaitForExit();
+            }
         }
     }
 }
