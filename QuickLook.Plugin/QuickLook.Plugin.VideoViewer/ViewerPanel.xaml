@@ -66,7 +66,7 @@
             </Image>
             <ScrollViewer x:Name="metadataScroll" Grid.Column="1" Margin="0,0,12,38"
                           VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                          Focusable="False" ClipToBounds="True">
+                          Focusable="True" ClipToBounds="True">
             <Grid>
                 <Grid.Effect>
                     <DropShadowEffect BlurRadius="2"
