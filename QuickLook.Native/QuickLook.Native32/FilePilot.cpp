@@ -247,6 +247,8 @@ namespace
             // Release the modifiers and also C if its key-down was sent alone.
             auto firstRelease = sent == 0 ? 4u : 2u + sent;
             SendInput(6 - firstRelease, inputs + firstRelease, sizeof(INPUT));
+            // A delivered C key-down can trigger the copy even if replay was partial.
+            return sent > 0;
         }
         else if (modifiersSent == 1)
         {
@@ -346,12 +348,9 @@ bool FilePilot::MatchWindow(HWND hwnd)
 
 void FilePilot::GetSelected(PWCHAR buffer)
 {
-    // The focus monitor and preview navigation can both request the selection.
-    std::unique_lock<std::mutex> selectionLock(selectionMutex, std::try_to_lock);
-    if (!selectionLock.owns_lock())
-        return;
-
     auto hwnd = GetForegroundWindow();
+    // Serialize reads without reporting a busy clipboard transaction as an empty selection.
+    std::lock_guard<std::mutex> selectionLock(selectionMutex);
     if (!CanSendCopyPathHotkey(hwnd) || !MatchWindow(hwnd))
         return;
 
