@@ -311,11 +311,11 @@ void FilePilot::GetSelected(PWCHAR buffer)
     if (!MatchWindow(GetForegroundWindow()))
         return;
 
-    auto coInit = CoInitialize(nullptr);
-    CComPtr<IDataObject> clipboardBackup;
+    if (FAILED(OleInitialize(nullptr)))
+        return;
 
-    if (SUCCEEDED(coInit))
-        OleGetClipboard(&clipboardBackup);
+    CComPtr<IDataObject> clipboardBackup;
+    OleGetClipboard(&clipboardBackup);
 
     auto clipboardCleared = ClearClipboard();
     if (clipboardCleared)
@@ -334,6 +334,6 @@ void FilePilot::GetSelected(PWCHAR buffer)
         ClearClipboard();
     }
 
-    if (SUCCEEDED(coInit))
-        CoUninitialize();
+    clipboardBackup.Release();
+    OleUninitialize();
 }
