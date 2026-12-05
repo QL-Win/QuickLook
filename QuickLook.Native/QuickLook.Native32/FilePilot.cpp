@@ -19,6 +19,7 @@
 #include "FilePilot.h"
 #include <UIAutomation.h>
 #include <mutex>
+#include <vector>
 
 #pragma comment(lib, "UIAutomationCore.lib")
 
@@ -257,42 +258,166 @@ namespace
         return false;
     }
 
-    bool ClearClipboard()
+    class ClipboardSnapshot
     {
-        auto start = GetTickCount64();
-
-        while (GetTickCount64() - start < CLIPBOARD_TIMEOUT_MS)
+    public:
+        ~ClipboardSnapshot()
         {
-            if (OpenClipboard(nullptr))
+            for (auto& entry : entries)
             {
-                EmptyClipboard();
-                CloseClipboard();
-                return true;
+                if (entry.data != nullptr)
+                    ReleaseStgMedium(&entry.medium);
             }
-
-            Sleep(CLIPBOARD_POLL_INTERVAL_MS);
         }
 
-        return false;
-    }
+        bool Capture()
+        {
+            if (!OpenClipboard(nullptr))
+                return false;
 
-    bool ReadClipboardPath(PWCHAR buffer)
+            bool captured = false;
+            try
+            {
+                captured = CopyFormats();
+                sequence = GetClipboardSequenceNumber();
+            }
+            catch (const std::bad_alloc&)
+            {
+                captured = false;
+            }
+
+            CloseClipboard();
+            return captured;
+        }
+
+        DWORD Sequence() const { return sequence; }
+
+        void Restore(DWORD copiedSequence)
+        {
+            // A real clipboard owner is required to publish the independent handles.
+            HWND owner = CreateWindowExW(0, L"STATIC", nullptr, 0, 0, 0, 0, 0,
+                                         HWND_MESSAGE, nullptr, nullptr, nullptr);
+            if (owner == nullptr)
+                return;
+
+            for (int attempt = 0; attempt < 5; ++attempt)
+            {
+                if (GetClipboardSequenceNumber() != copiedSequence)
+                    break;
+
+                if (OpenClipboard(owner))
+                {
+                    if (GetClipboardSequenceNumber() == copiedSequence && EmptyClipboard())
+                    {
+                        for (auto& entry : entries)
+                        {
+                            if (SetClipboardData(entry.format, entry.data) != nullptr)
+                                entry.data = nullptr; // Ownership transferred to Windows.
+                        }
+                    }
+                    CloseClipboard();
+                    break;
+                }
+
+                Sleep(CLIPBOARD_POLL_INTERVAL_MS);
+            }
+
+            DestroyWindow(owner);
+        }
+
+    private:
+        struct Entry
+        {
+            UINT format;
+            HANDLE data;
+            STGMEDIUM medium;
+        };
+
+        std::vector<Entry> entries;
+        DWORD sequence = 0;
+
+        bool CopyFormats()
+        {
+            const auto oleObject = RegisterClipboardFormatW(L"DataObject");
+            const auto olePrivate = RegisterClipboardFormatW(L"Ole Private Data");
+            UINT format = 0;
+            for (;;)
+            {
+                SetLastError(ERROR_SUCCESS);
+                format = EnumClipboardFormats(format);
+                if (format == 0)
+                    return GetLastError() == ERROR_SUCCESS;
+
+                // These formats describe the original OLE provider, not its data.
+                if (format == oleObject || format == olePrivate)
+                    continue;
+                if (format == CF_OWNERDISPLAY || (format >= CF_PRIVATEFIRST && format <= CF_PRIVATELAST))
+                    return false;
+
+                auto source = GetClipboardData(format);
+                if (source == nullptr)
+                    return false;
+
+                entries.push_back({ format, nullptr, {} });
+                auto& entry = entries.back();
+                if (format == CF_ENHMETAFILE || format == CF_DSPENHMETAFILE)
+                {
+                    entry.medium.tymed = TYMED_ENHMF;
+                    entry.medium.hEnhMetaFile = CopyEnhMetaFileW(static_cast<HENHMETAFILE>(source), nullptr);
+                    entry.data = entry.medium.hEnhMetaFile;
+                }
+                else if (format == CF_BITMAP || format == CF_DSPBITMAP || format == CF_PALETTE)
+                {
+                    entry.medium.tymed = TYMED_GDI;
+                    auto duplicateFormat = format == CF_DSPBITMAP ? CF_BITMAP : format;
+                    entry.data = OleDuplicateData(source, static_cast<CLIPFORMAT>(duplicateFormat), 0);
+                    entry.medium.hBitmap = static_cast<HBITMAP>(entry.data);
+                }
+                else if (format == CF_METAFILEPICT || format == CF_DSPMETAFILEPICT)
+                {
+                    entry.medium.tymed = TYMED_MFPICT;
+                    entry.data = OleDuplicateData(source, CF_METAFILEPICT, 0);
+                    entry.medium.hMetaFilePict = static_cast<HMETAFILEPICT>(entry.data);
+                }
+                else
+                {
+                    if (GlobalSize(source) == 0)
+                        return false;
+
+                    entry.medium.tymed = TYMED_HGLOBAL;
+                    entry.data = OleDuplicateData(source, static_cast<CLIPFORMAT>(format), 0);
+                    entry.medium.hGlobal = static_cast<HGLOBAL>(entry.data);
+                }
+
+                if (entry.data == nullptr)
+                    return false;
+            }
+        }
+    };
+
+    DWORD ReadClipboardPath(PWCHAR buffer, DWORD previousSequence)
     {
-        if (!OpenClipboard(nullptr))
-            return false;
+        if (GetClipboardSequenceNumber() == previousSequence || !OpenClipboard(nullptr))
+            return 0;
+
+        if (GetClipboardSequenceNumber() == previousSequence)
+        {
+            CloseClipboard();
+            return 0;
+        }
 
         auto data = GetClipboardData(CF_UNICODETEXT);
         if (data == nullptr)
         {
             CloseClipboard();
-            return false;
+            return 0;
         }
 
         auto text = static_cast<PWCHAR>(GlobalLock(data));
         if (text == nullptr)
         {
             CloseClipboard();
-            return false;
+            return 0;
         }
 
         auto start = text;
@@ -320,24 +445,25 @@ namespace
             wcsncpy_s(buffer, MAX_PATH_EX, start, length);
 
         GlobalUnlock(data);
+        auto sequence = GetClipboardSequenceNumber();
         CloseClipboard();
 
-        return length > 0;
+        return length > 0 ? sequence : 0;
     }
 
-    bool WaitForClipboardPath(PWCHAR buffer)
+    DWORD WaitForClipboardPath(PWCHAR buffer, DWORD previousSequence)
     {
         auto start = GetTickCount64();
 
         while (GetTickCount64() - start < CLIPBOARD_TIMEOUT_MS)
         {
-            if (ReadClipboardPath(buffer))
-                return true;
+            if (auto sequence = ReadClipboardPath(buffer, previousSequence))
+                return sequence;
 
             Sleep(CLIPBOARD_POLL_INTERVAL_MS);
         }
 
-        return false;
+        return 0;
     }
 }
 
@@ -357,23 +483,14 @@ void FilePilot::GetSelected(PWCHAR buffer)
     if (FAILED(OleInitialize(nullptr)))
         return;
 
-    CComPtr<IDataObject> clipboardBackup;
-    OleGetClipboard(&clipboardBackup);
-
-    auto clipboardCleared = CanSendCopyPathHotkey(hwnd) && ClearClipboard();
-    if (clipboardCleared && SendCopyPathHotkey(hwnd))
-        WaitForClipboardPath(buffer);
-
-    if (clipboardCleared && clipboardBackup != nullptr)
     {
-        OleSetClipboard(clipboardBackup);
-        OleFlushClipboard();
+        ClipboardSnapshot clipboard;
+        if (clipboard.Capture() && GetClipboardSequenceNumber() == clipboard.Sequence() &&
+            SendCopyPathHotkey(hwnd))
+        {
+            if (auto copiedSequence = WaitForClipboardPath(buffer, clipboard.Sequence()))
+                clipboard.Restore(copiedSequence);
+        }
     }
-    else if (clipboardCleared)
-    {
-        ClearClipboard();
-    }
-
-    clipboardBackup.Release();
     OleUninitialize();
 }
