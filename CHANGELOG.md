@@ -2,6 +2,10 @@
 
 > QuickLook Changelog starting from version `4.0.0`.
 
+## 4.6.1
+
+- Fix CSV preview only allowing a single cell to be selected and copied [#2092](https://github.com/QL-Win/QuickLook/issues/2092)
+
 ## 4.6.0
 
 - Add dark theme to font previews instead of force-dark [#2055](https://github.com/QL-Win/QuickLook/issues/2055)
