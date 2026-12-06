@@ -201,7 +201,17 @@ namespace
                !(GetAsyncKeyState(VK_MENU) & 0x8000);
     }
 
-    bool SendCopyPathHotkey(HWND hwnd)
+    void ReleaseSyntheticKeys(INPUT* releases, UINT remaining)
+    {
+        for (int attempt = 0; attempt < 3 && remaining != 0; ++attempt)
+        {
+            auto sent = SendInput(remaining, releases, sizeof(INPUT));
+            releases += sent;
+            remaining -= sent;
+        }
+    }
+
+    bool SendCopyPathHotkey(HWND hwnd, DWORD expectedSequence)
     {
         INPUT inputs[6] = {};
 
@@ -240,20 +250,21 @@ namespace
         {
             Sleep(COPY_PATH_MODIFIER_DELAY_MS);
             UINT sent = 0;
-            if (GetForegroundWindow() == hwnd && !IsMouseButtonDown())
+            if (GetForegroundWindow() == hwnd && !IsMouseButtonDown() &&
+                GetClipboardSequenceNumber() == expectedSequence)
                 sent = SendInput(4, inputs + 2, sizeof(INPUT));
             if (sent == 4)
                 return true;
 
             // Release the modifiers and also C if its key-down was sent alone.
             auto firstRelease = sent == 0 ? 4u : 2u + sent;
-            SendInput(6 - firstRelease, inputs + firstRelease, sizeof(INPUT));
+            ReleaseSyntheticKeys(inputs + firstRelease, 6 - firstRelease);
             // A delivered C key-down can trigger the copy even if replay was partial.
             return sent > 0;
         }
         else if (modifiersSent == 1)
         {
-            SendInput(1, inputs + 5, sizeof(INPUT));
+            ReleaseSyntheticKeys(inputs + 5, 1);
         }
         return false;
     }
@@ -292,6 +303,26 @@ namespace
 
         DWORD Sequence() const { return sequence; }
 
+        bool RestoreFormats()
+        {
+            bool complete = false;
+            for (int attempt = 0; attempt < 3 && !complete; ++attempt)
+            {
+                complete = true;
+                for (auto& entry : entries)
+                {
+                    if (entry.data == nullptr)
+                        continue;
+
+                    if (SetClipboardData(entry.format, entry.data) != nullptr)
+                        entry.data = nullptr; // Ownership transferred to Windows.
+                    else
+                        complete = false;
+                }
+            }
+            return complete;
+        }
+
         void Restore(DWORD copiedSequence)
         {
             // A real clipboard owner is required to publish the independent handles.
@@ -307,13 +338,10 @@ namespace
 
                 if (OpenClipboard(owner))
                 {
-                    if (GetClipboardSequenceNumber() == copiedSequence && EmptyClipboard())
+                    if (GetClipboardSequenceNumber() == copiedSequence && EmptyClipboard() &&
+                        !RestoreFormats())
                     {
-                        for (auto& entry : entries)
-                        {
-                            if (SetClipboardData(entry.format, entry.data) != nullptr)
-                                entry.data = nullptr; // Ownership transferred to Windows.
-                        }
+                        OutputDebugStringW(L"QuickLook File Pilot: some clipboard formats could not be restored.\n");
                     }
                     CloseClipboard();
                     break;
@@ -486,7 +514,7 @@ void FilePilot::GetSelected(PWCHAR buffer)
     {
         ClipboardSnapshot clipboard;
         if (clipboard.Capture() && GetClipboardSequenceNumber() == clipboard.Sequence() &&
-            SendCopyPathHotkey(hwnd))
+            SendCopyPathHotkey(hwnd, clipboard.Sequence()))
         {
             if (auto copiedSequence = WaitForClipboardPath(buffer, clipboard.Sequence()))
                 clipboard.Restore(copiedSequence);
