@@ -101,6 +101,12 @@
                                     <DataTrigger Binding="{Binding WindowState, ElementName=mainWindow}" Value="Maximized">
                                         <Setter Property="Content" Value="&#xE73F;" />
                                     </DataTrigger>
+                                    <Trigger Property="Tag" Value="Hover">
+                                        <Setter Property="Background" Value="{DynamicResource CaptionButtonHoverBackground}" />
+                                    </Trigger>
+                                    <Trigger Property="Tag" Value="Pressed">
+                                        <Setter Property="Background" Value="{DynamicResource CaptionButtonPressBackground}" />
+                                    </Trigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>

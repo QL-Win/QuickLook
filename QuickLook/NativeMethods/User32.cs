@@ -129,4 +129,37 @@ internal static class User32
 
         return false;
     }
+
+    [DllImport("user32.dll")]
+    public static extern bool TrackMouseEvent(ref TRACKMOUSEEVENT lpEventTrack);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern nint LoadCursor(nint hInstance, nint lpCursorName);
+
+    [DllImport("user32.dll")]
+    public static extern nint SetCursor(nint hCursor);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct TRACKMOUSEEVENT
+    {
+        public int cbSize;
+        public uint dwFlags;
+        public nint hwndTrack;
+        public uint dwHoverTime;
+    }
+
+    public const int WM_SETCURSOR = 0x0020;
+    public const int WM_NCHITTEST = 0x0084;
+    public const int WM_NCMOUSEMOVE = 0x00A0;
+    public const int WM_NCLBUTTONDOWN = 0x00A1;
+    public const int WM_NCLBUTTONUP = 0x00A2;
+    public const int WM_NCLBUTTONDBLCLK = 0x00A3;
+    public const int WM_NCMOUSELEAVE = 0x02A2;
+
+    public const int HTMAXBUTTON = 9;
+
+    public const uint TME_LEAVE = 0x00000002;
+    public const uint TME_NONCLIENT = 0x00000010;
+
+    public const int IDC_HAND = 32649;
 }

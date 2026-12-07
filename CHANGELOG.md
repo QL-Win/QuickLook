@@ -4,6 +4,7 @@
 
 ## 4.6.1
 
+- Add Snap Layouts to the maximize button on Windows 11 [#2095](https://github.com/QL-Win/QuickLook/issues/2095)
 - Fix CSV preview only allowing a single cell to be selected and copied [#2092](https://github.com/QL-Win/QuickLook/issues/2092)
 
 ## 4.6.0

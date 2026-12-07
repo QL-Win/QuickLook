@@ -189,6 +189,8 @@ public partial class ViewerWindow : Window
 
         WindowHelper.RemoveWindowControls(this);
 
+        EnableSnapLayout();
+
         ApplyWindowBackgroundEffects();
     }
 
@@ -492,7 +494,7 @@ public partial class ViewerWindow : Window
         if (!ContextObject.TitlebarOverlap)
             return;
 
-        if (windowCaptionContainer.IsMouseOver)
+        if (windowCaptionContainer.IsMouseOver || _isMaximizeButtonHovered)
             return;
 
         var hide = (Storyboard)windowCaptionContainer.FindResource("HideCaptionContainerStoryboard");
