@@ -209,6 +209,8 @@ namespace
             releases += sent;
             remaining -= sent;
         }
+        if (remaining != 0)
+            OutputDebugStringW(L"QuickLook File Pilot: some synthetic keys could not be released.\n");
     }
 
     bool SendCopyPathHotkey(HWND hwnd, DWORD expectedSequence)
@@ -251,6 +253,7 @@ namespace
             Sleep(COPY_PATH_MODIFIER_DELAY_MS);
             UINT sent = 0;
             if (GetForegroundWindow() == hwnd && !IsMouseButtonDown() &&
+                !(GetAsyncKeyState(VK_MENU) & 0x8000) &&
                 GetClipboardSequenceNumber() == expectedSequence)
                 sent = SendInput(4, inputs + 2, sizeof(INPUT));
             if (sent == 4)
@@ -283,13 +286,14 @@ namespace
 
         bool Capture()
         {
-            if (!OpenClipboard(nullptr))
+            const auto initialSequence = GetClipboardSequenceNumber();
+            if (!CanPreserveOleFormats() || !OpenClipboard(nullptr))
                 return false;
 
             bool captured = false;
             try
             {
-                captured = CopyFormats();
+                captured = GetClipboardSequenceNumber() == initialSequence && CopyFormats();
                 sequence = GetClipboardSequenceNumber();
             }
             catch (const std::bad_alloc&)
@@ -364,6 +368,51 @@ namespace
         std::vector<Entry> entries;
         DWORD sequence = 0;
 
+        static bool CanPreserveOleFormats()
+        {
+            const auto oleObject = RegisterClipboardFormatW(L"DataObject");
+            const auto olePrivate = RegisterClipboardFormatW(L"Ole Private Data");
+            if (!IsClipboardFormatAvailable(oleObject) && !IsClipboardFormatAvailable(olePrivate))
+                return true;
+
+            CComPtr<IDataObject> source;
+            CComPtr<IEnumFORMATETC> formats;
+            if (FAILED(OleGetClipboard(&source)) || !source ||
+                FAILED(source->EnumFormatEtc(DATADIR_GET, &formats)) || !formats)
+                return false;
+
+            FORMATETC format = {};
+            HRESULT next;
+            while ((next = formats->Next(1, &format, nullptr)) == S_OK)
+            {
+                DWORD supported = TYMED_HGLOBAL;
+                switch (format.cfFormat)
+                {
+                case CF_BITMAP:
+                case CF_DSPBITMAP:
+                case CF_PALETTE:
+                    supported = TYMED_GDI;
+                    break;
+                case CF_METAFILEPICT:
+                case CF_DSPMETAFILEPICT:
+                    supported = TYMED_MFPICT;
+                    break;
+                case CF_ENHMETAFILE:
+                case CF_DSPENHMETAFILE:
+                    supported = TYMED_ENHMF;
+                    break;
+                }
+
+                const auto compatible = format.ptd == nullptr && format.dwAspect == DVASPECT_CONTENT &&
+                    format.lindex == -1 && format.tymed == supported &&
+                    IsClipboardFormatAvailable(format.cfFormat);
+                CoTaskMemFree(format.ptd);
+                if (!compatible)
+                    return false;
+            }
+            return next == S_FALSE;
+        }
+
         bool CopyFormats()
         {
             const auto oleObject = RegisterClipboardFormatW(L"DataObject");
@@ -423,12 +472,27 @@ namespace
         }
     };
 
-    DWORD ReadClipboardPath(PWCHAR buffer, DWORD previousSequence)
+    DWORD GetFilePilotClipboardSequence(DWORD previousSequence, DWORD filePilotProcess)
+    {
+        const auto sequence = GetClipboardSequenceNumber();
+        if (sequence == 0 || sequence == previousSequence)
+            return 0;
+
+        DWORD ownerProcess = 0;
+        const auto owner = GetClipboardOwner();
+        if (owner == nullptr || GetWindowThreadProcessId(owner, &ownerProcess) == 0 ||
+            ownerProcess != filePilotProcess || GetClipboardSequenceNumber() != sequence)
+            return 0;
+
+        return sequence;
+    }
+
+    DWORD ReadClipboardPath(PWCHAR buffer, DWORD previousSequence, DWORD filePilotProcess)
     {
         if (GetClipboardSequenceNumber() == previousSequence || !OpenClipboard(nullptr))
             return 0;
 
-        if (GetClipboardSequenceNumber() == previousSequence)
+        if (!GetFilePilotClipboardSequence(previousSequence, filePilotProcess))
         {
             CloseClipboard();
             return 0;
@@ -448,12 +512,13 @@ namespace
             return 0;
         }
 
+        auto limit = text + GlobalSize(data) / sizeof(WCHAR);
         auto start = text;
-        while (*start == L' ' || *start == L'\t' || *start == L'\r' || *start == L'\n')
+        while (start < limit && (*start == L' ' || *start == L'\t' || *start == L'\r' || *start == L'\n'))
             start++;
 
         auto end = start;
-        while (*end != L'\0' && *end != L'\r' && *end != L'\n')
+        while (end < limit && *end != L'\0' && *end != L'\r' && *end != L'\n')
             end++;
 
         while (end > start && (*(end - 1) == L' ' || *(end - 1) == L'\t'))
@@ -469,29 +534,30 @@ namespace
         if (length >= MAX_PATH_EX)
             length = MAX_PATH_EX - 1;
 
-        if (length > 0)
+        auto sequence = GetFilePilotClipboardSequence(previousSequence, filePilotProcess);
+        if (sequence != 0 && length > 0)
             wcsncpy_s(buffer, MAX_PATH_EX, start, length);
 
         GlobalUnlock(data);
-        auto sequence = GetClipboardSequenceNumber();
         CloseClipboard();
 
         return length > 0 ? sequence : 0;
     }
 
-    DWORD WaitForClipboardPath(PWCHAR buffer, DWORD previousSequence)
+    DWORD WaitForClipboardPath(PWCHAR buffer, DWORD previousSequence, DWORD filePilotProcess)
     {
         auto start = GetTickCount64();
 
         while (GetTickCount64() - start < CLIPBOARD_TIMEOUT_MS)
         {
-            if (auto sequence = ReadClipboardPath(buffer, previousSequence))
+            if (auto sequence = ReadClipboardPath(buffer, previousSequence, filePilotProcess))
                 return sequence;
 
             Sleep(CLIPBOARD_POLL_INTERVAL_MS);
         }
 
-        return 0;
+        // Recover a confirmed File Pilot write even when its text could not be read.
+        return GetFilePilotClipboardSequence(previousSequence, filePilotProcess);
     }
 }
 
@@ -508,7 +574,8 @@ void FilePilot::GetSelected(PWCHAR buffer)
     if (!CanSendCopyPathHotkey(hwnd) || !MatchWindow(hwnd))
         return;
 
-    if (FAILED(OleInitialize(nullptr)))
+    DWORD filePilotProcess = 0;
+    if (GetWindowThreadProcessId(hwnd, &filePilotProcess) == 0 || FAILED(OleInitialize(nullptr)))
         return;
 
     {
@@ -516,7 +583,7 @@ void FilePilot::GetSelected(PWCHAR buffer)
         if (clipboard.Capture() && GetClipboardSequenceNumber() == clipboard.Sequence() &&
             SendCopyPathHotkey(hwnd, clipboard.Sequence()))
         {
-            if (auto copiedSequence = WaitForClipboardPath(buffer, clipboard.Sequence()))
+            if (auto copiedSequence = WaitForClipboardPath(buffer, clipboard.Sequence(), filePilotProcess))
                 clipboard.Restore(copiedSequence);
         }
     }
