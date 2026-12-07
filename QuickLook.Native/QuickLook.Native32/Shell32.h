@@ -34,6 +34,7 @@ public:
         IDM,
         FILEPILOT,
         DESKBOX,
+        FILEBROWSER360,
     };
 
     static FocusedWindowType GetFocusedWindowType();

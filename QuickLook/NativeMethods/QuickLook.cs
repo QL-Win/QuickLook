@@ -155,5 +155,6 @@ internal static class QuickLook
         IDM,
         FilePilot,
         DeskBox,
+        FileBrowser360,
     }
 }

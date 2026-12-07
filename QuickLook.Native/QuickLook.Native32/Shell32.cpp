@@ -26,6 +26,7 @@
 #include "IDMan.h"
 #include "FilePilot.h"
 #include "DeskBox.h"
+#include "FileBrowser360.h"
 
 using namespace std;
 
@@ -91,6 +92,10 @@ Shell32::FocusedWindowType Shell32::GetFocusedWindowType()
     {
         return DESKBOX;
     }
+    if (FileBrowser360::MatchWindow(hwndfg))
+    {
+        return FILEBROWSER360;
+    }
 
     return INVALID;
 }
@@ -125,6 +130,9 @@ void Shell32::GetCurrentSelection(PWCHAR buffer)
         break;
     case DESKBOX:
         DeskBox::GetSelected(buffer);
+        break;
+    case FILEBROWSER360:
+        FileBrowser360::GetSelected(buffer);
         break;
     default:
         break;
