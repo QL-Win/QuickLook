@@ -31,13 +31,27 @@ using System.Windows.Media;
 
 namespace QuickLook.Plugin.MediaInfoViewer;
 
-public sealed partial class Plugin : IViewer, IMoreMenuExtended
+public sealed partial class Plugin : IViewer, IMoreMenuExtended, IStandaloneInfoViewer
 {
     private MediaInfoTablePanel _tvp;
 
     public int Priority => int.MinValue;
 
     public IEnumerable<IMenuItem> MenuItems => GetMenuItems();
+
+    public bool CanShowStandalone(string path, IViewer currentPlugin)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) || currentPlugin == null)
+            return false;
+
+        var ns = currentPlugin.GetType().Namespace ?? string.Empty;
+        return ns.Equals("QuickLook.Plugin.VideoViewer", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public void ShowStandalone(string path)
+    {
+        MediaInfoWindow.ShowForPath(path, Inform);
+    }
 
     public void Init()
     {

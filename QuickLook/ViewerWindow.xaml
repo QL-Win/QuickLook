@@ -157,6 +157,12 @@
                             <controls:LeftContextMenuBehavior />
                         </i:Interaction.Behaviors>
                     </Button>
+                    <Button x:Name="buttonMediaInfo"
+                            Content="&#xE946;"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource CaptionButtonStyle}"
+                            ToolTip="Media Info"
+                            Visibility="Collapsed" />
                     <Button x:Name="buttonTop"
                             DockPanel.Dock="Left"
                             Tag="Auto"

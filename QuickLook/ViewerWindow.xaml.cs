@@ -19,6 +19,7 @@ using QuickLook.Common.ExtensionMethods;
 using QuickLook.Common.Helpers;
 using QuickLook.Common.NativeMethods;
 using QuickLook.Common.Plugin;
+using QuickLook.Common.Plugin.MoreMenu;
 using QuickLook.Helpers;
 using System;
 using System.Diagnostics;
@@ -47,6 +48,7 @@ public partial class ViewerWindow : Window
     private string _path = string.Empty;
     private FileSystemWatcher _autoReloadWatcher;
     private readonly bool _autoReload;
+    private IStandaloneInfoViewer _standaloneInfoViewer;
 
     internal ViewerWindow()
     {
@@ -137,6 +139,7 @@ public partial class ViewerWindow : Window
 
         buttonShare.Click += (_, _) => ShareHelper.Share(_path, this);
         buttonOpenWith.Click += (_, _) => ShareHelper.Share(_path, this, true);
+        buttonMediaInfo.Click += (_, _) => _standaloneInfoViewer?.ShowStandalone(_path);
 
         buttonReload.Visibility = SettingHelper.Get("ShowReload", false) ? Visibility.Visible : Visibility.Collapsed;
 
@@ -170,6 +173,7 @@ public partial class ViewerWindow : Window
         buttonShare.ToolTip = TranslationHelper.Get("MW_Share");
         buttonReload.ToolTip = TranslationHelper.Get("MW_Reload", failsafe: "Reload");
         buttonMore.ToolTip = TranslationHelper.Get("MW_More", failsafe: "More");
+        buttonMediaInfo.ToolTip = TranslationHelper.Get("MW_MediaInfo", failsafe: "Media Info");
         moreItemReload.Header = TranslationHelper.Get("MW_Reload");
         moreItemCopyAsPath.Header = TranslationHelper.Get("InfoPanelMoreItem_CopyAsPath");
     }
@@ -447,14 +451,31 @@ public partial class ViewerWindow : Window
     /// </summary>
     private bool IsForegroundOwnedBySelf()
     {
+        var fg = User32.GetForegroundWindow();
+        if (fg == IntPtr.Zero)
+            return false;
+
         var self = new WindowInteropHelper(this).Handle;
         if (self == IntPtr.Zero)
             return false;
 
-        for (var hwnd = User32.GetForegroundWindow(); hwnd != IntPtr.Zero; hwnd = User32.GetWindow(hwnd, User32.GW_OWNER))
+        for (var hwnd = fg; hwnd != IntPtr.Zero; hwnd = User32.GetWindow(hwnd, User32.GW_OWNER))
         {
             if (hwnd == self)
                 return true;
+        }
+
+        // Keep the preview window open when user focuses a standalone auxiliary window (e.g. MediaInfoWindow).
+        if (Application.Current != null)
+        {
+            foreach (Window win in Application.Current.Windows)
+            {
+                if (win is ViewerWindow)
+                    continue;
+
+                if (new WindowInteropHelper(win).Handle == fg)
+                    return true;
+            }
         }
 
         return false;

@@ -17,6 +17,7 @@
 
 using QuickLook.Common.Helpers;
 using QuickLook.Common.Plugin;
+using QuickLook.Common.Plugin.MoreMenu;
 using QuickLook.Helpers;
 using System;
 using System.Diagnostics;
@@ -195,6 +196,26 @@ public class ViewWindowManager : IDisposable
         if (matchedPlugin != null)
         {
             BeginShowNewWindow(path, matchedPlugin);
+        }
+    }
+
+    public void ShowStandaloneInfo(string plugin, string path = null)
+    {
+        if (string.IsNullOrEmpty(path))
+            path = _invokedPath;
+
+        if (string.IsNullOrEmpty(path))
+            return;
+
+        if (!Directory.Exists(path) && !File.Exists(path))
+            return;
+
+        var matchedPlugin = PluginManager.GetInstance().LoadedPlugins.Find(p =>
+            p.GetType().Assembly.GetName().Name == plugin);
+
+        if (matchedPlugin is IStandaloneInfoViewer standalone)
+        {
+            standalone.ShowStandalone(path);
         }
     }
 

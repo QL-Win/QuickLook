@@ -50,6 +50,6 @@ public sealed partial class Plugin
 
     public void ShowWithMediaInfo()
     {
-        PluginHelper.InvokePluginPreview("QuickLook.Plugin.MediaInfoViewer");
+        PluginHelper.ShowStandaloneInfo("QuickLook.Plugin.MediaInfoViewer");
     }
 }

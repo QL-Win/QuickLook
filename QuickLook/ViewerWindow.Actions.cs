@@ -266,6 +266,8 @@ public partial class ViewerWindow
         }
 
         Plugin = null;
+        _standaloneInfoViewer = null;
+        buttonMediaInfo.Visibility = Visibility.Collapsed;
 
         _path = string.Empty;
     }
@@ -360,13 +362,22 @@ public partial class ViewerWindow
 
                 Plugin.View(path, ContextObject);
 
-                // Initial the more menu
+                // Initial the more menu & standalone info shortcut button
                 ClearMoreMenuUnpin();
+                _standaloneInfoViewer = null;
+                buttonMediaInfo.Visibility = Visibility.Collapsed;
                 foreach (var plugin in
                     PluginManager.GetInstance().LoadedPlugins
                         .GroupBy(x => x.ToString()).Select(g => g.First()) // DistinctBy plugin name
                         .OrderBy(p => p.Priority)) // OrderBy plugin priority
                 {
+                    if (_standaloneInfoViewer == null
+                        && plugin is IStandaloneInfoViewer standalone
+                        && standalone.CanShowStandalone(path, Plugin))
+                    {
+                        _standaloneInfoViewer = standalone;
+                        buttonMediaInfo.Visibility = Visibility.Visible;
+                    }
                     if (plugin.ToString() == Plugin.ToString())
                     {
                         if (Plugin is IMoreMenu moreMenu && moreMenu.MenuItems is not null)

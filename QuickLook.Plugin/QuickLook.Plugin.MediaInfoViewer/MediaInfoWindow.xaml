@@ -1,0 +1,14 @@
+<Window x:Class="QuickLook.Plugin.MediaInfoViewer.MediaInfoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Media Info"
+        Width="760"
+        Height="560"
+        MinWidth="460"
+        MinHeight="320"
+        AllowDrop="True"
+        ShowInTaskbar="True"
+        UseLayoutRounding="True"
+        WindowStartupLocation="CenterScreen">
+    <Grid x:Name="RootGrid" />
+</Window>

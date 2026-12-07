@@ -44,6 +44,11 @@ public static class PluginHelper
         GetInstance()?.InvokePluginPreview(plugin, path);
     }
 
+    public static void ShowStandaloneInfo(string plugin, string path = null)
+    {
+        GetInstance()?.ShowStandaloneInfo(plugin, path);
+    }
+
     private static dynamic GetInstance()
     {
         try
