@@ -76,19 +76,14 @@ public partial class ViewerWindow : Window
 
         ShowInTaskbar = SettingHelper.Get("ShowInTaskbar", false);
 
-        Deactivated += (_, _) =>
+        Deactivated += ScheduleCloseOnLostFocus;
+        if (Application.Current != null)
+            Application.Current.Deactivated += ScheduleCloseOnLostFocus;
+
+        Closed += (_, _) =>
         {
-            if (!SettingHelper.Get("CloseOnLostFocus", false))
-                return;
-            if (Pinned)
-                return;
-            // Defer close to ContextIdle so pending Render/Input operations
-            // (e.g. MoveWindow, BringToFront) complete before the window is closed.
-            Dispatcher.BeginInvoke(() =>
-            {
-                if (IsVisible && !Pinned && !IsForegroundOwnedBySelf())
-                    Close();
-            }, DispatcherPriority.ContextIdle);
+            if (Application.Current != null)
+                Application.Current.Deactivated -= ScheduleCloseOnLostFocus;
         };
 
         buttonTop.Click += (_, _) =>
@@ -446,8 +441,26 @@ public partial class ViewerWindow : Window
             : SystembackdropType.Auto;
     }
 
+    private void ScheduleCloseOnLostFocus(object sender, EventArgs e)
+    {
+        if (!IsVisible)
+            return;
+        if (!SettingHelper.Get("CloseOnLostFocus", false))
+            return;
+        if (Pinned)
+            return;
+        // Defer close to ContextIdle so pending Render/Input operations
+        // (e.g. MoveWindow, BringToFront) complete before the window is closed.
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (IsVisible && !Pinned && !IsForegroundOwnedBySelf())
+                Close();
+        }, DispatcherPriority.ContextIdle);
+    }
+
     /// <summary>
-    /// Whether the foreground window is this window or a dialog owned by it (e.g. MessageBox, SaveFileDialog).
+    /// Whether the foreground window is this window or a dialog owned by it (e.g. MessageBox, SaveFileDialog),
+    /// or a standalone auxiliary window (e.g. MediaInfoWindow) or dialog owned by it.
     /// </summary>
     private bool IsForegroundOwnedBySelf()
     {
@@ -463,18 +476,17 @@ public partial class ViewerWindow : Window
         {
             if (hwnd == self)
                 return true;
-        }
 
-        // Keep the preview window open when user focuses a standalone auxiliary window (e.g. MediaInfoWindow).
-        if (Application.Current != null)
-        {
-            foreach (Window win in Application.Current.Windows)
+            if (Application.Current != null)
             {
-                if (win is ViewerWindow)
-                    continue;
+                foreach (Window win in Application.Current.Windows)
+                {
+                    if (win is ViewerWindow)
+                        continue;
 
-                if (new WindowInteropHelper(win).Handle == fg)
-                    return true;
+                    if (new WindowInteropHelper(win).Handle == hwnd)
+                        return true;
+                }
             }
         }
 

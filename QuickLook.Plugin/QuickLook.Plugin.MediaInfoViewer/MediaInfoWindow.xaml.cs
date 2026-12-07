@@ -140,6 +140,22 @@ public partial class MediaInfoWindow : Window
             && files.FirstOrDefault() is string newPath
             && File.Exists(newPath))
         {
+            if (string.Equals(_currentPath, newPath, StringComparison.OrdinalIgnoreCase))
+            {
+                _panel.Text = SafeInform(newPath);
+                return;
+            }
+
+            if (OpenWindows.TryGetValue(newPath, out var targetWindow) && !ReferenceEquals(targetWindow, this))
+            {
+                if (targetWindow.WindowState == WindowState.Minimized)
+                    targetWindow.WindowState = WindowState.Normal;
+                targetWindow.Show();
+                targetWindow.Activate();
+                targetWindow._panel.Text = targetWindow.SafeInform(newPath);
+                return;
+            }
+
             if (!string.IsNullOrEmpty(_currentPath)
                 && OpenWindows.TryGetValue(_currentPath, out var existing)
                 && ReferenceEquals(existing, this))
