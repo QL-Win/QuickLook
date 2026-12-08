@@ -15,10 +15,10 @@ $globalPackages = (dotnet nuget locals global-packages --list) -split ":\s*", 2 
 $globalPackages = "$globalPackages".Trim()
 
 # 7z.exe from MicaSetup.Tools
-$sevenZip = Join-Path $globalPackages "micasetup.tools\2.6.1\build\bin\7z.exe"
+$sevenZip = Join-Path $globalPackages "micasetup.tools\2.6.2\build\bin\7z.exe"
 
 # makemica.exe from MicaSetup.Tools
-$exePath = Join-Path $globalPackages "micasetup.tools\2.6.1\build\makemica.exe"
+$exePath = Join-Path $globalPackages "micasetup.tools\2.6.2\build\makemica.exe"
 
 if (-not (Test-Path $sevenZip)) {
     ThrowAndPause "7z.exe was not found: $sevenZip"
