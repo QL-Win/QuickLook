@@ -81,6 +81,11 @@ internal class ImageMagickProvider : AnimationProvider
     protected virtual BitmapSource GetRenderedFrame()
     {
         var fullSize = Meta.GetSize();
+
+        // Large Photoshop documents: keep the embedded thumbnail only; do not Magick-decode.
+        if (ShouldUsePhotoshopThumbnailOnly(Path.LocalPath))
+            return null;
+
         var settings = new MagickReadSettings
         {
             BackgroundColor = MagickColors.None,
@@ -149,6 +154,35 @@ internal class ImageMagickProvider : AnimationProvider
         {
             if (isImageOwned)
                 mi?.Dispose();
+        }
+    }
+
+    private static bool ShouldUsePhotoshopThumbnailOnly(string path)
+    {
+        var ext = System.IO.Path.GetExtension(path);
+        if (!ext.Equals(".psd", StringComparison.OrdinalIgnoreCase) &&
+            !ext.Equals(".psb", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        // Photoshop full-render budget for .psd / .psb.
+        //
+        // Why 256 MB (not 512 MB / 1 GB):
+        // 1) Magick decode RAM is often several times the on-disk size (layers, channels, RLE expand).
+        //    A ~256 MB PSB can already demand multiple GB of working set and freeze QuickLook.
+        // 2) Typical day-to-day PSD/PSB previews are well under a few hundred MB; documents past
+        //    that are usually "project" files where a full-resolution peek is not worth the stall
+        //    (e.g. multi-GB PSB cases such as QL-Win/QuickLook#2075).
+        // 3) QuickLook targets responsive preview on common 8–16 GB machines, so the default is
+        //    conservative. Prefer the embedded Photoshop preview (~160px via exiv2) over hanging.
+        try
+        {
+            var info = new FileInfo(path);
+            return info.Exists && info.Length >= 256L * 1024 * 1024;
+        }
+        catch (Exception e)
+        {
+            ProcessHelper.WriteLog(e.ToString());
+            return false;
         }
     }
 
