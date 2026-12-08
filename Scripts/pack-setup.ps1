@@ -17,17 +17,21 @@ if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($version)) {
 $globalPackages = (dotnet nuget locals global-packages --list) -split ":\s*", 2 | Select-Object -Last 1
 $globalPackages = "$globalPackages".Trim()
 
-# 7z.exe from MicaSetup.Tools
-$sevenZip = Join-Path $globalPackages "micasetup.tools\2.6.3\build\bin\7z.exe"
-
-# makemica.exe from MicaSetup.Tools
-$exePath = Join-Path $globalPackages "micasetup.tools\2.6.3\build\makemica.exe"
+# MicaSetup.Tools paths
+$micaVersion = "2.6.3"
+$micaToolsDir = Join-Path $globalPackages "micasetup.tools\$micaVersion\build"
+$sevenZip = Join-Path $micaToolsDir "bin\7z.exe"
+$exePath = Join-Path $micaToolsDir "makemica.exe"
+$templateZip = Join-Path $micaToolsDir "template\default.7z"
 
 if (-not (Test-Path $sevenZip)) {
     ThrowAndPause "7z.exe was not found: $sevenZip"
 }
 if (-not (Test-Path $exePath)) {
     ThrowAndPause "makemica.exe was not found: $exePath"
+}
+if (-not (Test-Path $templateZip)) {
+    ThrowAndPause "MicaSetup template was not found: $templateZip"
 }
 
 # =========================
@@ -62,10 +66,59 @@ Write-Host "Removing old installer"
 Remove-Item ".\QuickLook.exe" -Force -ErrorAction SilentlyContinue
 Remove-Item ".\QuickLook-$version.exe" -Force -ErrorAction SilentlyContinue
 
-# makemica reads micasetup.json in the current directory
-& $exePath "micasetup.json"
+# Work around a MicaSetup.Tools 2.6.2/2.6.3 template bug where Languages.props
+# unconditionally includes Resources\Licenses\license.*.txt even after makemica
+# replaces them with a single license.txt for custom LicenseFile builds.
+$patchWorkDir = Join-Path ([System.IO.Path]::GetTempPath()) ("quicklook-mica-" + [System.Guid]::NewGuid().ToString("N"))
+$patchedConfigPath = Join-Path (Get-Location) "micasetup.patched.json"
+$configToUse = "micasetup.json"
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
-if ($LASTEXITCODE -ne 0) {
+try {
+    New-Item -ItemType Directory -Path $patchWorkDir -Force | Out-Null
+    $patchedTemplateZip = Join-Path $patchWorkDir "default.7z"
+    Copy-Item $templateZip $patchedTemplateZip -Force
+
+    & $sevenZip e -y "-o$patchWorkDir" $patchedTemplateZip "Languages.props" | Out-Null
+    $languagesPropsPath = Join-Path $patchWorkDir "Languages.props"
+
+    if ($LASTEXITCODE -eq 0 -and (Test-Path $languagesPropsPath)) {
+        $propsContent = [System.IO.File]::ReadAllText($languagesPropsPath)
+        $patchedPropsContent = $propsContent `
+            -replace '<Resource Include="Resources\\Licenses\\license\.en\.txt"\s*/>', '<Resource Include="Resources\Licenses\license.en.txt" Condition="Exists(''Resources\Licenses\license.en.txt'')" />' `
+            -replace '<Resource Include="@\(_MicaSupportLanguageExtra->''Resources\\Licenses\\license\.%\(Identity\)\.txt''\)"\s*/>', '<Resource Include="@(_MicaSupportLanguageExtra->''Resources\Licenses\license.%(Identity).txt'')" Condition="Exists(''Resources\Licenses\license.en.txt'')" />'
+
+        if ($patchedPropsContent -ne $propsContent) {
+            [System.IO.File]::WriteAllText($languagesPropsPath, $patchedPropsContent, $utf8NoBom)
+            Push-Location $patchWorkDir
+            try {
+                & $sevenZip u $patchedTemplateZip "Languages.props" | Out-Null
+            }
+            finally {
+                Pop-Location
+            }
+            if ($LASTEXITCODE -ne 0) {
+                ThrowAndPause "Failed to patch MicaSetup template Languages.props."
+            }
+
+            $templateJsonPath = $patchedTemplateZip -replace '\\', '/'
+            $micaConfigContent = [System.IO.File]::ReadAllText((Join-Path (Get-Location) "micasetup.json"))
+            $patchedConfigContent = [regex]::Replace($micaConfigContent, '"Template"\s*:\s*"[^"]*"', "`"Template`": `"$templateJsonPath`"", 1)
+            [System.IO.File]::WriteAllText($patchedConfigPath, $patchedConfigContent, $utf8NoBom)
+            $configToUse = $patchedConfigPath
+        }
+    }
+
+    # makemica reads the config file in the Build directory
+    & $exePath $configToUse
+    $makemicaExitCode = $LASTEXITCODE
+}
+finally {
+    Remove-Item $patchedConfigPath -Force -ErrorAction SilentlyContinue
+    Remove-Item $patchWorkDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+if ($makemicaExitCode -ne 0) {
     ThrowAndPause "Installer build failed."
 }
 
