@@ -1,7 +1,10 @@
 ﻿function ThrowAndPause([string]$message) {
     Write-Host $message -ForegroundColor Red
-    Write-Host "Press any key to exit..."
-    [void][System.Console]::ReadKey($true)
+    # Skip interactive pause in CI / non-interactive shells
+    if (-not ($env:CI -or $env:GITHUB_ACTIONS -or [Console]::IsInputRedirected)) {
+        Write-Host "Press any key to exit..."
+        [void][System.Console]::ReadKey($true)
+    }
     throw $message
 }
 
