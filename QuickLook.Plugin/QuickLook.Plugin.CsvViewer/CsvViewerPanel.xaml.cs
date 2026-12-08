@@ -289,6 +289,10 @@ public partial class CsvViewerPanel : UserControl
         }
 
         var column = dataGrid.Columns[ColumnIndex];
+        // Selecting/scrolling a DataGrid cell can steal keyboard focus. Keep the
+        // search box focused so typing is not interrupted after every character.
+        var keepSearchFocus = searchPanel.IsKeyboardFocusWithin;
+
         dataGrid.SelectedCells.Clear();
         var cellInfo = new DataGridCellInfo(rowItem, column);
         dataGrid.CurrentCell = cellInfo;
@@ -299,10 +303,11 @@ public partial class CsvViewerPanel : UserControl
         {
             UpdateVisibleCellHighlights();
 
-            var row = GetRow(RowIndex);
-            var cell = GetCell(row, ColumnIndex);
-            cell?.Focus();
-        }), System.Windows.Threading.DispatcherPriority.Background);
+            if (keepSearchFocus)
+            {
+                searchPanel.FocusSearchText(selectAll: false);
+            }
+        }), System.Windows.Threading.DispatcherPriority.Input);
 
         searchPanel.SetMatchCount(_currentMatchIndex + 1, _matches.Count);
     }

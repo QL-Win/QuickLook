@@ -45,10 +45,13 @@ public partial class SearchPanel : UserControl
 
     public bool MatchCase => matchCaseToggle.IsChecked == true;
 
-    public void FocusSearchText()
+    public void FocusSearchText(bool selectAll = true)
     {
         searchTextBox.Focus();
-        searchTextBox.SelectAll();
+        if (selectAll)
+        {
+            searchTextBox.SelectAll();
+        }
     }
 
     public void SetMatchCount(int current, int total)
