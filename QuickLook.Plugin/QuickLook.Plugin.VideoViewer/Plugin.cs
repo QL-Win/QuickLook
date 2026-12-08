@@ -26,11 +26,13 @@ using System.Windows;
 
 namespace QuickLook.Plugin.VideoViewer;
 
-public sealed class Plugin : IViewer
+public sealed partial class Plugin : IViewer
 {
     private static readonly MediaInfoNative _mediaInfo;
 
     private ViewerPanel _vp;
+    private string _path;
+    private ContextObject _context;
 
     public int Priority => -3;
 
@@ -127,6 +129,8 @@ public sealed class Plugin : IViewer
 
     public void View(string path, ContextObject context)
     {
+        _path = path;
+        _context = context;
         _vp = new ViewerPanel(context);
 
         context.ViewerContent = _vp;
@@ -140,5 +144,7 @@ public sealed class Plugin : IViewer
     {
         _vp?.Dispose();
         _vp = null;
+        _path = null;
+        _context = null;
     }
 }

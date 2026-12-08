@@ -91,7 +91,19 @@ public sealed partial class Plugin : IViewer, IMoreMenuExtended
         _tvp = null!;
     }
 
-    private static string Inform(string path)
+    /// <summary>
+    /// Opens MediaInfo for <paramref name="path"/> in a separate window owned by <paramref name="owner"/>.
+    /// The active preview is left in place.
+    /// </summary>
+    public static void ShowStandalone(string path, Window owner)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return;
+
+        MediaInfoWindow.Show(path, owner, Inform);
+    }
+
+    internal static string Inform(string path)
     {
         using MediaInfoNative lib = new();
 
