@@ -116,7 +116,7 @@ public sealed partial class Plugin : IViewer
         }
         else // audio
         {
-            context.PreferredSize = new Size(500, 300);
+            context.PreferredSize = new Size(580, 360);
 
             context.CanResize = false;
             context.TitlebarAutoHide = false;

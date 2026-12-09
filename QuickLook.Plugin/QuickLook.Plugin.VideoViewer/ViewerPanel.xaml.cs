@@ -90,12 +90,10 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         buttonLoop.ToolTip = TranslationHelper.Get("BTN_Loop", translationFile, failsafe: "Loop");
         buttonHardwareAcceleration.ToolTip = TranslationHelper.Get("BTN_HardwareAcceleration", translationFile, failsafe: "Hardware/Software Decoding");
         buttonMute.ToolTip = TranslationHelper.Get("BTN_Volume", translationFile, failsafe: "Volume");
-        buttonTime.ToolTip = TranslationHelper.Get("BTN_Time", translationFile, failsafe: "Time Elapsed/Remaining");
 
         buttonPlayPause.Click += TogglePlayPause;
         buttonLoop.Click += ToggleShouldLoop;
         buttonHardwareAcceleration.Click += ToggleHardwareAcceleration;
-        buttonTime.Click += (_, _) => buttonTime.Tag = (string)buttonTime.Tag == "Time" ? "Length" : "Time";
         buttonMute.Click += (_, _) => volumeSliderLayer.Visibility = Visibility.Visible;
         volumeSliderLayer.MouseDown += (_, _) => volumeSliderLayer.Visibility = Visibility.Collapsed;
 
@@ -109,7 +107,12 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
             if (_wasPlaying) mediaElement.Play();
         };
 
-        PreviewMouseWheel += (_, e) => ChangeVolume(e.Delta / 120d * 0.04d);
+        PreviewMouseWheel += (_, e) =>
+        {
+            // Let the metadata scroll region handle the wheel when it has overflow.
+            if (metadataScroll.IsMouseOver && metadataScroll.ScrollableHeight > 0) return;
+            ChangeVolume(e.Delta / 120d * 0.04d);
+        };
     }
 
     private partial void LoadAndInsertGlassLayer();
@@ -172,6 +175,9 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
 
     public void Dispose()
     {
+        _peakDisposed = true;
+        StopWaveform();
+        StopPeakMeter();
         // old plugin use an int-typed "Volume" config key ranged from 0 to 100. Let's use a new one here.
         SettingHelper.Set("VolumeDouble", LinearVolume, "QuickLook.Plugin.VideoViewer");
         SettingHelper.Set("ShouldLoop", ShouldLoop, "QuickLook.Plugin.VideoViewer");
@@ -220,6 +226,8 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
             return;
 
         HasVideo = mediaElement.HasVideo;
+        if (HasVideo) { StopWaveform(); StopPeakMeter(); }
+        else { StartPeakMeter(); StartWaveform(); }
 
         _context.IsBusy = false;
     }
@@ -228,6 +236,8 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     {
         ((MediaUriElement)sender).Dispatcher.BeginInvoke(new Action(() =>
         {
+            StopWaveform();
+            StopPeakMeter();
             _context.ViewerContent = new TextBlock()
             {
                 Text = e.Exception.ToString(),
@@ -330,6 +340,11 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         metaAlbum.Visibility = string.IsNullOrEmpty(metaAlbum.Text)
             ? Visibility.Collapsed
             : Visibility.Visible;
+
+        // Path-UP Audio Metadata 1.1.0: independent of tags and cover-art errors.
+        metaTechnical.Text = TechnicalAudioMetadata.Read(path, info);
+        metaTechnical.Visibility = string.IsNullOrWhiteSpace(metaTechnical.Text)
+            ? Visibility.Collapsed : Visibility.Visible;
 
         var lyricPath = Path.ChangeExtension(path, ".lrc");
 
@@ -474,7 +489,10 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
             }
         }
 
+        StopWaveform();
+        _waveformPath = path;
         UpdateMeta(path, info);
+        FitMetaTitle();
 
         // detect rotation
         _ = double.TryParse(info?.Get(StreamKind.Video, 0, "Rotation"), NumberStyles.Float, CultureInfo.InvariantCulture, out var rotation);
