@@ -141,6 +141,10 @@ public partial class ViewerWindow : Window
         buttonOpenWith.Click += (_, _) => ShareHelper.Share(_path, this, true);
 
         buttonReload.Visibility = SettingHelper.Get("ShowReload", false) ? Visibility.Visible : Visibility.Collapsed;
+        buttonMinimizeWindow.Visibility =
+            ShowInTaskbar && !SettingHelper.Get("CloseOnLostFocus", false)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
         moreItemReload.Click += (_, _) =>
         {
