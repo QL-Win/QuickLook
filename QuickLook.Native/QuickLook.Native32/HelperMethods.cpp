@@ -154,7 +154,25 @@ bool HelperMethods::IsCursorActivated(HWND hwnd)
     GUITHREADINFO gti = { sizeof gti };
     GetGUIThreadInfo(tId, &gti);
 
-    return gti.flags || gti.hwndCaret || IsListaryToolbarVisible();
+    return gti.flags || IsCaretValid(gti) || IsListaryToolbarVisible();
+}
+
+// GetGUIThreadInfo may report a caret owned by a hidden console window of another process,
+// and on some Windows builds keeps reporting it even after that window is destroyed.
+// Such a caret does not mean the user is editing text in the foreground window.
+bool HelperMethods::IsCaretValid(const GUITHREADINFO& gti)
+{
+    if (!gti.hwndCaret || !IsWindowVisible(gti.hwndCaret))
+        return false;
+
+    if (!gti.hwndActive)
+        return true;
+
+    DWORD caretPid = 0, activePid = 0;
+    GetWindowThreadProcessId(gti.hwndCaret, &caretPid);
+    GetWindowThreadProcessId(gti.hwndActive, &activePid);
+
+    return caretPid == activePid;
 }
 
 bool HelperMethods::IsUWP()
