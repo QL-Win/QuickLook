@@ -18,29 +18,6 @@
         <Platforms>AnyCPU;x64;ARM64</Platforms>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x86'">
-        <DebugSymbols>true</DebugSymbols>
-        <DebugType>full</DebugType>
-        <Optimize>false</Optimize>
-        <OutputPath>..\..\Build\Debug\QuickLook.Plugin\QuickLook.Plugin.PDFViewer\</OutputPath>
-        <DefineConstants>DEBUG;TRACE</DefineConstants>
-        <PlatformTarget>x86</PlatformTarget>
-        <ErrorReport>prompt</ErrorReport>
-        <CodeAnalysisRuleSet>MinimumRecommendedRules.ruleset</CodeAnalysisRuleSet>
-        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    </PropertyGroup>
-
-    <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x86'">
-        <DebugType>pdbonly</DebugType>
-        <Optimize>true</Optimize>
-        <OutputPath>..\..\Build\Release\QuickLook.Plugin\QuickLook.Plugin.PDFViewer\</OutputPath>
-        <DefineConstants>TRACE</DefineConstants>
-        <PlatformTarget>x86</PlatformTarget>
-        <ErrorReport>prompt</ErrorReport>
-        <CodeAnalysisRuleSet>MinimumRecommendedRules.ruleset</CodeAnalysisRuleSet>
-        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    </PropertyGroup>
-
     <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|AnyCPU'">
         <DebugSymbols>true</DebugSymbols>
         <DebugType>full</DebugType>
@@ -111,6 +88,10 @@
         <!-- Not support to ARM64 -->
         <Delete Files="$(OutputPath)\arm64\pdfium.dll" Condition="Exists('$(OutputPath)\arm64\pdfium.dll')" />
         <RemoveDir Directories="$(OutputPath)\arm64" Condition="Exists('$(OutputPath)\arm64')" />
+        <!-- Not support to x86 -->
+        <Delete Files="$(OutputPath)\x86\pdfium.dll" Condition="Exists('$(OutputPath)\x86\pdfium.dll')" />
+        <RemoveDir Directories="$(OutputPath)\x86" Condition="Exists('$(OutputPath)\x86')" />
+        <RemoveDir Directories="$(OutputPath)\runtimes\win-x86" Condition="Exists('$(OutputPath)\runtimes\win-x86')" />
     </Target>
 
     <ItemGroup>

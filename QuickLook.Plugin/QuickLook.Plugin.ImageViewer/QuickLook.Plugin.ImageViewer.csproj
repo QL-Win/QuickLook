@@ -20,24 +20,6 @@
         <Platforms>AnyCPU;x64;ARM64</Platforms>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x86'">
-        <DebugSymbols>true</DebugSymbols>
-        <OutputPath>..\..\Build\Debug\QuickLook.Plugin\QuickLook.Plugin.ImageViewer\</OutputPath>
-        <DefineConstants>DEBUG;TRACE</DefineConstants>
-        <DebugType>full</DebugType>
-        <PlatformTarget>x86</PlatformTarget>
-        <ErrorReport>prompt</ErrorReport>
-    </PropertyGroup>
-
-    <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x86'">
-        <OutputPath>..\..\Build\Release\QuickLook.Plugin\QuickLook.Plugin.ImageViewer\</OutputPath>
-        <DefineConstants>TRACE</DefineConstants>
-        <Optimize>true</Optimize>
-        <DebugType>pdbonly</DebugType>
-        <PlatformTarget>x86</PlatformTarget>
-        <ErrorReport>prompt</ErrorReport>
-    </PropertyGroup>
-
     <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|AnyCPU'">
         <DebugSymbols>true</DebugSymbols>
         <OutputPath>..\..\Build\Debug\QuickLook.Plugin\QuickLook.Plugin.ImageViewer\</OutputPath>
@@ -133,9 +115,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Content Include="exiv2-ql-32.dll">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </Content>
         <Content Include="exiv2-ql-64.dll">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
@@ -151,6 +130,12 @@
         <Delete Files="$(OutputPath)\Magick.Native-Q8-arm64.dll" Condition="Exists('$(OutputPath)\Magick.Native-Q8-arm64.dll')" />
         <Delete Files="$(OutputPath)\runtimes\win-arm\native\e_sqlite3.dll" Condition="Exists('$(OutputPath)\runtimes\win-arm\native\e_sqlite3.dll')" />
         <RemoveDir Directories="$(OutputPath)\runtimes\win-arm\native" Condition="Exists('$(OutputPath)\runtimes\win-arm\native')" />
+        <!-- Not support to x86 -->
+        <Delete Files="$(OutputPath)\x86\libHarfBuzzSharp.dll" Condition="Exists('$(OutputPath)\x86\libHarfBuzzSharp.dll')" />
+        <Delete Files="$(OutputPath)\x86\libSkiaSharp.dll" Condition="Exists('$(OutputPath)\x86\libSkiaSharp.dll')" />
+        <RemoveDir Directories="$(OutputPath)\x86" Condition="Exists('$(OutputPath)\x86')" />
+        <Delete Files="$(OutputPath)\Magick.Native-Q8-x86.dll" Condition="Exists('$(OutputPath)\Magick.Native-Q8-x86.dll')" />
+        <RemoveDir Directories="$(OutputPath)\runtimes\win-x86" Condition="Exists('$(OutputPath)\runtimes\win-x86')" />
     </Target>
 
     <ItemGroup>

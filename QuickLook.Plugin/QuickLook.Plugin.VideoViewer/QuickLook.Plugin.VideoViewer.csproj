@@ -61,7 +61,6 @@
         <PackageReference Include="DirectShowLib.Standard" Version="2.1.0" />
         <PackageReference Include="QuickLook.MediaInfo" Version="26.5.0" />
         <PackageReference Include="QuickLook.MediaInfo.Native.win-x64" Version="26.5.0" />
-        <PackageReference Include="QuickLook.MediaInfo.Native.win-x86" Version="26.5.0" />
         <!--<PackageReference Include="QuickLook.MediaInfo.Native.win-arm64" Version="26.5.0" />-->
         <PackageReference Include="System.Memory" Version="4.6.3" />
         <Reference Include="WindowsBase" />
@@ -85,6 +84,12 @@
         </ProjectReference>
         -->
     </ItemGroup>
+
+    <Target Name="ReduceReleasePackaging" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+        <!-- Not support to x86 -->
+        <Delete Files="$(OutputPath)\EVRPresenter32.dll" Condition="Exists('$(OutputPath)\EVRPresenter32.dll')" />
+        <Delete Files="$(OutputPath)\Melanchall_DryWetMidi_Native32.dll" Condition="Exists('$(OutputPath)\Melanchall_DryWetMidi_Native32.dll')" />
+    </Target>
 
     <ItemGroup>
         <Content Include="$(NuGetPackageRoot)\QuickLook.LAVFilters\0.81.0\build\LAVFilters-x64\avcodec-lav-62.dll">
@@ -146,66 +151,6 @@
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
             <DestinationFolder>$(OutDir)\LAVFilters-x64\</DestinationFolder>
             <Link>LAVFilters-x64\swscale-lav-9.dll</Link>
-        </Content>
-        <Content Include="$(NuGetPackageRoot)\QuickLook.LAVFilters\0.81.0\build\LAVFilters-x86\avcodec-lav-62.dll">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <DestinationFolder>$(OutDir)\LAVFilters-x86\</DestinationFolder>
-            <Link>LAVFilters-x86\avcodec-lav-62.dll</Link>
-        </Content>
-        <Content Include="$(NuGetPackageRoot)\QuickLook.LAVFilters\0.81.0\build\LAVFilters-x86\avfilter-lav-11.dll">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <DestinationFolder>$(OutDir)\LAVFilters-x86\</DestinationFolder>
-            <Link>LAVFilters-x86\avfilter-lav-11.dll</Link>
-        </Content>
-        <Content Include="$(NuGetPackageRoot)\QuickLook.LAVFilters\0.81.0\build\LAVFilters-x86\avformat-lav-62.dll">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <DestinationFolder>$(OutDir)\LAVFilters-x86\</DestinationFolder>
-            <Link>LAVFilters-x86\avformat-lav-62.dll</Link>
-        </Content>
-        <Content Include="$(NuGetPackageRoot)\QuickLook.LAVFilters\0.81.0\build\LAVFilters-x86\avutil-lav-60.dll">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <DestinationFolder>$(OutDir)\LAVFilters-x86\</DestinationFolder>
-            <Link>LAVFilters-x86\avutil-lav-60.dll</Link>
-        </Content>
-        <Content Include="$(NuGetPackageRoot)\QuickLook.LAVFilters\0.81.0\build\LAVFilters-x86\IntelQuickSyncDecoder.dll">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <DestinationFolder>$(OutDir)\LAVFilters-x86\</DestinationFolder>
-            <Link>LAVFilters-x86\IntelQuickSyncDecoder.dll</Link>
-        </Content>
-        <Content Include="$(NuGetPackageRoot)\QuickLook.LAVFilters\0.81.0\build\LAVFilters-x86\LAVAudio.ax">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <DestinationFolder>$(OutDir)\LAVFilters-x86\</DestinationFolder>
-            <Link>LAVFilters-x86\LAVAudio.ax</Link>
-        </Content>
-        <Content Include="$(NuGetPackageRoot)\QuickLook.LAVFilters\0.81.0\build\LAVFilters-x86\LAVFilters.Dependencies.manifest">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <DestinationFolder>$(OutDir)\LAVFilters-x86\</DestinationFolder>
-            <Link>LAVFilters-x86\LAVFilters.Dependencies.manifest</Link>
-        </Content>
-        <Content Include="$(NuGetPackageRoot)\QuickLook.LAVFilters\0.81.0\build\LAVFilters-x86\LAVSplitter.ax">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <DestinationFolder>$(OutDir)\LAVFilters-x86\</DestinationFolder>
-            <Link>LAVFilters-x86\LAVSplitter.ax</Link>
-        </Content>
-        <Content Include="$(NuGetPackageRoot)\QuickLook.LAVFilters\0.81.0\build\LAVFilters-x86\LAVVideo.ax">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <DestinationFolder>$(OutDir)\LAVFilters-x86\</DestinationFolder>
-            <Link>LAVFilters-x86\LAVVideo.ax</Link>
-        </Content>
-        <Content Include="$(NuGetPackageRoot)\QuickLook.LAVFilters\0.81.0\build\LAVFilters-x86\libbluray.dll">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <DestinationFolder>$(OutDir)\LAVFilters-x86\</DestinationFolder>
-            <Link>LAVFilters-x86\libbluray.dll</Link>
-        </Content>
-        <Content Include="$(NuGetPackageRoot)\QuickLook.LAVFilters\0.81.0\build\LAVFilters-x86\swresample-lav-6.dll">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <DestinationFolder>$(OutDir)\LAVFilters-x86\</DestinationFolder>
-            <Link>LAVFilters-x86\swresample-lav-6.dll</Link>
-        </Content>
-        <Content Include="$(NuGetPackageRoot)\QuickLook.LAVFilters\0.81.0\build\LAVFilters-x86\swscale-lav-9.dll">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <DestinationFolder>$(OutDir)\LAVFilters-x86\</DestinationFolder>
-            <Link>LAVFilters-x86\swscale-lav-9.dll</Link>
         </Content>
         <Content Include="LibVlc\**">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
