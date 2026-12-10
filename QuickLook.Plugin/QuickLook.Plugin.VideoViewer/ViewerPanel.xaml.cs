@@ -57,6 +57,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     private bool _wasPlaying;
     private bool _shouldLoop;
     private bool _useHardwareAcceleration;
+    private readonly string _translationFile;
 
     public ViewerPanel(ContextObject context)
     {
@@ -85,12 +86,12 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         // Apply persisted HW/SW mode to the underlying player if supported.
         HardwareAccelerationModeChanged(UseHardwareAcceleration);
 
-        string translationFile = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Translations.config");
-        buttonPlayPause.ToolTip = TranslationHelper.Get("BTN_PlayPause", translationFile, failsafe: "Play/Pause");
-        buttonLoop.ToolTip = TranslationHelper.Get("BTN_Loop", translationFile, failsafe: "Loop");
-        buttonHardwareAcceleration.ToolTip = TranslationHelper.Get("BTN_HardwareAcceleration", translationFile, failsafe: "Hardware/Software Decoding");
-        buttonMute.ToolTip = TranslationHelper.Get("BTN_Volume", translationFile, failsafe: "Volume");
-        buttonTime.ToolTip = TranslationHelper.Get("BTN_Time", translationFile, failsafe: "Time Elapsed/Remaining");
+        _translationFile = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Translations.config");
+        buttonPlayPause.ToolTip = TranslationHelper.Get("BTN_PlayPause", _translationFile, failsafe: "Play/Pause");
+        buttonLoop.ToolTip = TranslationHelper.Get("BTN_Loop", _translationFile, failsafe: "Loop");
+        UpdateHardwareAccelerationToolTip();
+        buttonMute.ToolTip = TranslationHelper.Get("BTN_Volume", _translationFile, failsafe: "Volume");
+        buttonTime.ToolTip = TranslationHelper.Get("BTN_Time", _translationFile, failsafe: "Time Elapsed/Remaining");
 
         buttonPlayPause.Click += TogglePlayPause;
         buttonLoop.Click += ToggleShouldLoop;
@@ -423,7 +424,17 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     {
         UseHardwareAcceleration = !UseHardwareAcceleration;
         SettingHelper.Set("UseHardwareAcceleration", UseHardwareAcceleration, "QuickLook.Plugin.VideoViewer");
+        UpdateHardwareAccelerationToolTip();
         HardwareAccelerationModeChanged(UseHardwareAcceleration);
+    }
+
+    private void UpdateHardwareAccelerationToolTip()
+    {
+        buttonHardwareAcceleration.ToolTip = UseHardwareAcceleration
+            ? TranslationHelper.Get("BTN_HardwareAcceleration_Hardware", _translationFile,
+                failsafe: "Hardware decoding is on (click to switch to software)")
+            : TranslationHelper.Get("BTN_HardwareAcceleration_Software", _translationFile,
+                failsafe: "Software decoding is on (click to switch to hardware)");
     }
 
     private void HardwareAccelerationModeChanged(bool enable)
