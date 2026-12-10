@@ -146,6 +146,13 @@ Example:
 - Example:
   - `<TriedUnblock>True</TriedUnblock>`
 
+### `<AppUserModelShortcutProvisioned>`
+- Default: `False`
+- Type: `Boolean`
+- Description: Internal flag recording that installed (non-UWP, non-portable) builds have completed one-time Start menu shortcut provisioning for the process AppUserModelID. Once set to `True`, QuickLook will not recreate the Start menu shortcut if you delete it. Portable builds never create the Start menu shortcut.
+- Example:
+  - `<AppUserModelShortcutProvisioned>True</AppUserModelShortcutProvisioned>`
+
 ### Extension filter options
 These keys are also stored in `QuickLook.config`.
 
@@ -311,4 +318,4 @@ These keys are also stored in `QuickLook.config`.
 
 - All option names are case-sensitive and stored as XML element names under `<Settings>`.
 - Plugin option domain names correspond to config file names, e.g. `QuickLook.Plugin.ImageViewer` → `QuickLook.Plugin.ImageViewer.config`.
-- `LastUpdateTicks` and `TriedUnblock` are internal state values and generally do not need manual editing.
+- `LastUpdateTicks`, `TriedUnblock`, and `AppUserModelShortcutProvisioned` are internal state values and generally do not need manual editing.

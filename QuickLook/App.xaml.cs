@@ -68,8 +68,8 @@ public partial class App : Application
         {
             try
             {
-                // Register an AppUserModelID so the media flyout identifies QuickLook
-                AppUserModel.Register("QuickLook", "QuickLook");
+                // Register an AppUserModelID before any window is created so the media flyout identifies QuickLook.
+                AppUserModel.SetProcessAppUserModelId("QuickLook");
             }
             catch (Exception e)
             {
@@ -143,6 +143,8 @@ public partial class App : Application
             Shutdown();
             return;
         }
+
+        EnsureAppUserModelShortcut();
 
         RunListener(e);
 
@@ -406,6 +408,27 @@ public partial class App : Application
     {
         // TODO: only /register-plugin-icon command to register plugin icon immediately, and can be removed
         _ = Task.Delay(3000).ContinueWith(_ => PluginIconRegistrationHelper.CheckAndRegisterPluginIcon());
+    }
+
+    private static void EnsureAppUserModelShortcut()
+    {
+        // Portable builds never create a Start menu shortcut.
+        // Installed builds create it at most once; if the user deletes it, do not recreate it.
+        if (IsUWP || IsPortable)
+            return;
+
+        try
+        {
+            if (SettingHelper.Get("AppUserModelShortcutProvisioned", false))
+                return;
+
+            if (AppUserModel.EnsureShortcut("QuickLook", "QuickLook"))
+                SettingHelper.Set("AppUserModelShortcutProvisioned", true);
+        }
+        catch (Exception e)
+        {
+            ProcessHelper.WriteLog(e.ToString());
+        }
     }
 
     private void RunListener(StartupEventArgs e)

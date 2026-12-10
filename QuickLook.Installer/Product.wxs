@@ -31,7 +31,9 @@
                     Name="QuickLook"
                     Description="QuickLook lets you preview any file by pressing the space bar."
                     Target="[INSTALLFOLDER]QuickLook.exe"
-                    WorkingDirectory="INSTALLFOLDER" />
+                    WorkingDirectory="INSTALLFOLDER">
+            <ShortcutProperty Key="System.AppUserModel.ID" Value="QuickLook" />
+          </Shortcut>
           <RemoveFolder Id="ProgramMenuFolder" On="uninstall" />
           <RegistryValue
             Root="HKCU"
