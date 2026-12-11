@@ -62,7 +62,7 @@
 
     <ItemGroup>
         <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
-        <PackageReference Include="UTF.Unknown" Version="2.6.0" />
+        <PackageReference Include="UTF.Unknown" Version="2.8.0" />
         <Reference Include="WindowsBase" />
         <Reference Include="System.ComponentModel.Composition" />
         <PackageReference Include="System.Memory" Version="4.6.3" />

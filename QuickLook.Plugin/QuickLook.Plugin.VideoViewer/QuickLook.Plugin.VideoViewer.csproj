@@ -64,7 +64,7 @@
         <!--<PackageReference Include="QuickLook.MediaInfo.Native.win-arm64" Version="26.5.0" />-->
         <PackageReference Include="System.Memory" Version="4.6.3" />
         <Reference Include="WindowsBase" />
-        <PackageReference Include="UTF.Unknown" Version="2.6.0" />
+        <PackageReference Include="UTF.Unknown" Version="2.8.0" />
         <PackageReference Include="Melanchall.DryWetMidi" Version="8.0.3" />
         <PackageReference Include="TagLibSharp" Version="2.3.0" />
     </ItemGroup>

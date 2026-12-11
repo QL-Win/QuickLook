@@ -66,7 +66,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4078.44">
+        <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26">
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
     </ItemGroup>

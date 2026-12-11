@@ -75,7 +75,7 @@
         <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.2">
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4078.44">
+        <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26">
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
         <PackageReference Include="Google.Protobuf" Version="3.35.1">

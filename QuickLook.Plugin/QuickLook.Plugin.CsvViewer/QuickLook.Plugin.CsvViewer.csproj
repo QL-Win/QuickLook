@@ -54,7 +54,7 @@
 
     <ItemGroup>
         <PackageReference Include="CsvHelper" Version="33.1.0" />
-        <PackageReference Include="UTF.Unknown" Version="2.6.0" />
+        <PackageReference Include="UTF.Unknown" Version="2.8.0" />
     </ItemGroup>
 
     <ItemGroup>
