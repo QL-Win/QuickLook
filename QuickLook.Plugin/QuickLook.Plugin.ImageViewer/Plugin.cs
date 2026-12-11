@@ -242,8 +242,6 @@ public sealed partial class Plugin : IViewer, IMoreMenu
             context.SetPreferredSizeFit(size, 0.8d);
         else
             context.PreferredSize = new Size(800, 600);
-
-        context.Theme = (Themes)SettingHelper.Get("LastTheme", 1, "QuickLook.Plugin.ImageViewer");
     }
 
     public void View(string path, ContextObject context)
