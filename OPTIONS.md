@@ -296,7 +296,7 @@ These keys are also stored in `QuickLook.config`.
 ### `<AllowDarkTheme>`
 - Default: default theme behavior
 - Type: `Boolean`
-- Description: Allow dark theme usage in the text viewer when the system is in dark mode. If disabled, light theme is used even when the theme would otherwise be dark.
+- Description: Allow dark theme usage in the text viewer when QuickLook is in dark mode. If disabled, light theme is used even when the theme would otherwise be dark.
 - Example:
   - `<AllowDarkTheme>True</AllowDarkTheme>`
 

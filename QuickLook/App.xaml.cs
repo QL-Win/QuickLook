@@ -36,13 +36,6 @@ using Wpf.Ui.Violeta.Appearance;
 
 namespace QuickLook;
 
-public enum AppThemeMode
-{
-    Auto = 0,
-    Light = 1,
-    Dark = 2
-}
-
 public partial class App : Application
 {
     public static readonly string LocalDataPath = SettingHelper.LocalDataPath;
@@ -257,7 +250,7 @@ public partial class App : Application
         base.OnStartup(e);
 
         // Set initial theme based on system or user settings
-        SetTheme(GetSavedThemeMode());
+        SetTheme(AppThemeHelper.GetSavedThemeMode());
 
         // Tear down SystemEvents before Windows kills the process on shutdown.
         // https://github.com/QL-Win/QuickLook/issues/1782
@@ -454,29 +447,8 @@ public partial class App : Application
         PipeServerManager.GetInstance();
     }
 
-    public static AppThemeMode GetSavedThemeMode()
-    {
-        var stored = SettingHelper.Get(SettingHelper.KeyAppTheme, (int)AppThemeMode.Auto, "QuickLook");
-        return Enum.IsDefined(typeof(AppThemeMode), stored)
-            ? (AppThemeMode)stored
-            : AppThemeMode.Auto;
-    }
-
-    public static bool IsDarkMode(AppThemeMode theme)
-    {
-        switch (theme)
-        {
-            case AppThemeMode.Light:
-                return false;
-            case AppThemeMode.Dark:
-                return true;
-            default:
-                return OSThemeHelper.AppsUseDarkTheme();
-        }
-    }
-
     public static void SetTheme(AppThemeMode theme)
     {
-        ThemeManager.Apply(IsDarkMode(theme) ? ApplicationTheme.Dark : ApplicationTheme.Light);
+        ThemeManager.Apply(AppThemeHelper.IsDarkMode(theme) ? ApplicationTheme.Dark : ApplicationTheme.Light);
     }
 }

@@ -83,7 +83,7 @@ public class HighlightingThemeManager
                           ?? HighlightingTheme.Default;
 
         var darkThemeAllowed = SettingHelper.Get("AllowDarkTheme", highlightingTheme.IsDark, "QuickLook.Plugin.TextViewer");
-        var isDark = darkThemeAllowed && OSThemeHelper.AppsUseDarkTheme();
+        var isDark = darkThemeAllowed && AppThemeHelper.IsDarkMode();
 
         // The current environment does not require dark mode so revert to light mode
         if (!isDark && highlightingTheme.IsDark)

@@ -34,7 +34,7 @@ public partial class BinaryViewerPanel : UserControl
     {
         _hexEditor.FileName = path;
         _hexEditor.BarChartPanelVisibility = Visibility.Collapsed;
-        _hexEditor.EnableDarkMode = OSThemeHelper.AppsUseDarkTheme();
+        _hexEditor.EnableDarkMode = AppThemeHelper.IsDarkMode();
         _hexEditor.Background = Brushes.Transparent;
 
         // The HexEditorViewModel intentionally skips RefreshVisibleLines() on construction

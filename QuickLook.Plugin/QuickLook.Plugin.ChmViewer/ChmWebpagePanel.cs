@@ -44,7 +44,7 @@ public class ChmWebpagePanel : WebpagePanel
         _homePage = ReadResource("/chm2html.html") ?? [];
     }
 
-    protected override bool UseWebViewForceDark => OSThemeHelper.AppsUseDarkTheme();
+    protected override bool UseWebViewForceDark => AppThemeHelper.IsDarkMode();
 
     private static void InitializeResources()
     {

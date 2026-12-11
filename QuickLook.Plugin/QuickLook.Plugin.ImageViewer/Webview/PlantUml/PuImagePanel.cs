@@ -31,7 +31,7 @@ public class PuImagePanel : SvgImagePanel
 {
     private string _puContent;
 
-    protected override bool UseWebViewForceDark => OSThemeHelper.AppsUseDarkTheme();
+    protected override bool UseWebViewForceDark => AppThemeHelper.IsDarkMode();
 
     public override void Preview(string path)
     {

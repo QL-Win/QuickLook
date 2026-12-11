@@ -146,7 +146,7 @@ internal partial class TrayIconManager : IDisposable
         {
             _itemAutorun.IsChecked = AutoStartupHelper.IsAutorun();
             _itemCloseOnLostFocus.IsChecked = SettingHelper.Get("CloseOnLostFocus", false);
-            var theme = App.GetSavedThemeMode();
+            var theme = AppThemeHelper.GetSavedThemeMode();
             _itemThemeAuto.IsChecked = theme == AppThemeMode.Auto;
             _itemThemeLight.IsChecked = theme == AppThemeMode.Light;
             _itemThemeDark.IsChecked = theme == AppThemeMode.Dark;

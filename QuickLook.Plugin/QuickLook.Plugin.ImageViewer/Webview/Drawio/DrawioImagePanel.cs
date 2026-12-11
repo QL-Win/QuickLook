@@ -32,7 +32,7 @@ public class DrawioImagePanel : SvgImagePanel
     private string _drawioContent;
 
 #if false // The current draw.io rendering is not suitable for force dark mode
-    protected override bool UseWebViewForceDark => OSThemeHelper.AppsUseDarkTheme();
+    protected override bool UseWebViewForceDark => AppThemeHelper.IsDarkMode();
 #endif
 
     public override void Preview(string path)

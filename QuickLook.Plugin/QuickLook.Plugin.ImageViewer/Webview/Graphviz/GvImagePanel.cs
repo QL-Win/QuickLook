@@ -32,7 +32,7 @@ public class GvImagePanel : SvgImagePanel
     private string _dotContent;
 
 #if false // The current Graphviz rendering is not suitable for force dark mode
-    protected override bool UseWebViewForceDark => OSThemeHelper.AppsUseDarkTheme();
+    protected override bool UseWebViewForceDark => AppThemeHelper.IsDarkMode();
 #endif
 
     public override void Preview(string path)

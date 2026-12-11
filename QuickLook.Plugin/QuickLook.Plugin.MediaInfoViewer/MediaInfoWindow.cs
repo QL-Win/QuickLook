@@ -59,7 +59,7 @@ public class MediaInfoWindow : Window
         if (owner?.Icon is ImageSource icon)
             Icon = icon;
 
-        var isDark = OSThemeHelper.AppsUseDarkTheme();
+        var isDark = AppThemeHelper.IsDarkMode();
         var context = new ContextObject { Theme = isDark ? Themes.Dark : Themes.Light };
         Background = new SolidColorBrush(isDark ? Color.FromRgb(0x1E, 0x1E, 0x1E) : Color.FromRgb(0xFA, 0xFA, 0xFA));
         Foreground = new SolidColorBrush(isDark ? Color.FromRgb(0xF0, 0xF0, 0xF0) : Color.FromRgb(0x14, 0x14, 0x14));

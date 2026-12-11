@@ -262,7 +262,20 @@ public class ViewWindowManager : IDisposable
 
     public void ApplyAppTheme()
     {
-        _viewerWindow?.SwitchTheme(Themes.None);
+        if (_viewerWindow == null)
+            return;
+
+        var previousTheme = _viewerWindow.CurrentTheme;
+
+        // Keep the theme forced by the plugin, e.g. dark for videos
+        _viewerWindow.SwitchTheme(_viewerWindow.ContextObject.Theme);
+
+        // Plugins pick their theme-dependent colors while loading, so the content has to be loaded again
+        if (_viewerWindow.CurrentTheme != previousTheme
+         && _viewerWindow.IsVisible
+         && _viewerWindow.Plugin is { } plugin
+         && !string.IsNullOrEmpty(_invokedPath))
+            BeginShowNewWindow(_invokedPath, plugin);
     }
 
     public static ViewWindowManager GetInstance()

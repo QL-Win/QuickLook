@@ -412,8 +412,8 @@ public partial class TextViewerPanel : TextEditor, IDisposable
                 }
                 else
                 {
-                    // if os dark mode, but not AllowDarkTheme, make background light
-                    Background = OSThemeHelper.AppsUseDarkTheme()
+                    // if dark mode, but not AllowDarkTheme, make background light
+                    Background = AppThemeHelper.IsDarkMode()
                         ? new SolidColorBrush(Color.FromArgb(175, 255, 255, 255))
                         : Brushes.Transparent;
                 }

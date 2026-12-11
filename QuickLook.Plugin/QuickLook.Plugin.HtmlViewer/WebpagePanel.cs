@@ -79,7 +79,7 @@ public class WebpagePanel : UserControl
             CreationProperties = CreateCreationProperties(UseWebViewForceDark),
 
             // Prevent white flash in dark mode
-            DefaultBackgroundColor = OSThemeHelper.AppsUseDarkTheme() ? Color.FromArgb(255, 32, 32, 32) : Color.White,
+            DefaultBackgroundColor = AppThemeHelper.IsDarkMode() ? Color.FromArgb(255, 32, 32, 32) : Color.White,
         };
         _webView.NavigationStarting += Webview_NavigationStarting;
         _webView.NavigationCompleted += WebView_NavigationCompleted;
@@ -194,8 +194,27 @@ public class WebpagePanel : UserControl
     {
         if (e.IsSuccess)
         {
+            ApplyPreferredColorScheme();
             _webView.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
             _webView.CoreWebView2.WebResourceRequested += WebView_WebResourceRequested;
+        }
+    }
+
+    /// <summary>
+    /// Makes <c>prefers-color-scheme</c> follow the QuickLook theme instead of the Windows one.
+    /// </summary>
+    private void ApplyPreferredColorScheme()
+    {
+        try
+        {
+            _webView.CoreWebView2.Profile.PreferredColorScheme = AppThemeHelper.IsDarkMode()
+                ? CoreWebView2PreferredColorScheme.Dark
+                : CoreWebView2PreferredColorScheme.Light;
+        }
+        catch (Exception e)
+        {
+            // Older WebView2 Runtimes do not expose the profile
+            Debug.WriteLine(e);
         }
     }
 
