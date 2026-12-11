@@ -75,18 +75,6 @@ internal partial class TrayIconManager : IDisposable
                         Verb = "open",
                     })),
                 },
-                _itemThemeCycle = new TrayMenuItem()
-                {
-                    Header = TranslationHelper.Get("Icon_ThemeAuto", failsafe: "Theme: Auto"),
-                    Command = new RelayCommand(() =>
-                    {
-                        var current = App.GetSavedThemeMode();
-                        var next = (AppThemeMode)(((int)current + 1) % 3);
-                        SettingHelper.Set(SettingHelper.KeyAppTheme, (int)next, "QuickLook");
-                        App.SetTheme(next);
-                        ViewWindowManager.GetInstance().ApplyAppTheme();
-                    }),
-                },
                 _itemAutorun = new TrayMenuItem()
                 {
                     Header = TranslationHelper.Get("Icon_RunAtStartup"),
@@ -99,14 +87,33 @@ internal partial class TrayIconManager : IDisposable
                     }),
                     IsEnabled = !App.IsUWP,
                 },
-                _itemCloseOnLostFocus = new TrayMenuItem()
+                new TrayMenuItem()
                 {
-                    Header = TranslationHelper.Get("Icon_CloseOnLostFocus"),
-                    Command = new RelayCommand(() =>
-                    {
-                        var current = SettingHelper.Get("CloseOnLostFocus", false);
-                        SettingHelper.Set("CloseOnLostFocus", !current);
-                    }),
+                    Header = TranslationHelper.Get("Icon_More", failsafe: "More"),
+                    Menu =
+                    [
+                        _itemThemeCycle = new TrayMenuItem()
+                        {
+                            Header = TranslationHelper.Get("Icon_ThemeAuto", failsafe: "Theme: Auto"),
+                            Command = new RelayCommand(() =>
+                            {
+                                var current = App.GetSavedThemeMode();
+                                var next = (AppThemeMode)(((int)current + 1) % 3);
+                                SettingHelper.Set(SettingHelper.KeyAppTheme, (int)next, "QuickLook");
+                                App.SetTheme(next);
+                                ViewWindowManager.GetInstance().ApplyAppTheme();
+                            }),
+                        },
+                        _itemCloseOnLostFocus = new TrayMenuItem()
+                        {
+                            Header = TranslationHelper.Get("Icon_CloseOnLostFocus"),
+                            Command = new RelayCommand(() =>
+                            {
+                                var current = SettingHelper.Get("CloseOnLostFocus", false);
+                                SettingHelper.Set("CloseOnLostFocus", !current);
+                            }),
+                        },
+                    ],
                 },
                 new TrayMenuItem()
                 {
