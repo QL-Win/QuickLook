@@ -35,7 +35,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-namespace QuickLook.Plugin.CLSIDViewer;
+namespace QuickLook.Plugin.ShellViewer;
 
 public partial class RecycleBinPanel : UserControl, IDisposable, INotifyPropertyChanged
 {
@@ -219,8 +219,8 @@ internal static class RecycleBinHelper
         {
             if (bitmapSources[0] is null || bitmapSources[1] is null)
             {
-                bitmapSources[0] = new BitmapImage(new Uri("pack://application:,,,/QuickLook.Plugin.CLSIDViewer;component/Resources/recyclebinempty.png"));
-                bitmapSources[1] = new BitmapImage(new Uri("pack://application:,,,/QuickLook.Plugin.CLSIDViewer;component/Resources/recyclebinfull.png"));
+                bitmapSources[0] = new BitmapImage(new Uri("pack://application:,,,/QuickLook.Plugin.ShellViewer;component/Resources/recyclebinempty.png"));
+                bitmapSources[1] = new BitmapImage(new Uri("pack://application:,,,/QuickLook.Plugin.ShellViewer;component/Resources/recyclebinfull.png"));
 
                 if (bitmapSources[0].CanFreeze) bitmapSources[0].Freeze();
                 if (bitmapSources[1].CanFreeze) bitmapSources[1].Freeze();

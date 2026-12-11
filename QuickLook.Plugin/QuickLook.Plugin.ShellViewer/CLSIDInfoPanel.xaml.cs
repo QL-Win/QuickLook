@@ -16,26 +16,38 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using QuickLook.Common.Plugin;
+using System;
 using System.Windows;
 using System.Windows.Controls;
 
-namespace QuickLook.Plugin.CLSIDViewer;
+namespace QuickLook.Plugin.ShellViewer;
 
-public partial class ThisPCPanel : UserControl
+public partial class CLSIDInfoPanel : UserControl, IDisposable
 {
-    private readonly ContextObject _context;
-
-    public ThisPCPanel(ContextObject context)
+    public CLSIDInfoPanel()
     {
-        _context = context;
-
         DataContext = this;
         InitializeComponent();
-        Loaded += OnLoaded;
     }
 
-    protected virtual void OnLoaded(object sender, RoutedEventArgs e)
+    public void Dispose()
     {
-        _context.IsBusy = false;
+        GC.SuppressFinalize(this);
+        (Content as IDisposable)?.Dispose();
+    }
+
+    public void DisplayInfo(string path, ContextObject context)
+    {
+        Content = path.ToUpper() switch
+        {
+            CLSIDRegister.RecycleBin => new RecycleBinPanel(context),
+            CLSIDRegister.ThisPC => new ThisPCPanel(context),
+            _ => new TextBlock()
+            {
+                Text = $"Unsupported for {path}",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
     }
 }

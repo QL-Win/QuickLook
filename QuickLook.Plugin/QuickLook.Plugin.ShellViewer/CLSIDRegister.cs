@@ -19,7 +19,7 @@ using Microsoft.Win32;
 using System;
 using System.Diagnostics;
 
-namespace QuickLook.Plugin.CLSIDViewer;
+namespace QuickLook.Plugin.ShellViewer;
 
 internal static class CLSIDRegister
 {

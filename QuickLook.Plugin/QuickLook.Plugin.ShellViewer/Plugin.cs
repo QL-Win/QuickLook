@@ -20,7 +20,7 @@ using System;
 using System.Text.RegularExpressions;
 using System.Windows;
 
-namespace QuickLook.Plugin.CLSIDViewer;
+namespace QuickLook.Plugin.ShellViewer;
 
 public sealed class Plugin : IViewer
 {

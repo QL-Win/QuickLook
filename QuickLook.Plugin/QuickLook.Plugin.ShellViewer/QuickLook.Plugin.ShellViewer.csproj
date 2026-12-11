@@ -3,8 +3,8 @@
     <PropertyGroup>
         <OutputType>Library</OutputType>
         <TargetFramework>net462</TargetFramework>
-        <RootNamespace>QuickLook.Plugin.CLSIDViewer</RootNamespace>
-        <AssemblyName>QuickLook.Plugin.CLSIDViewer</AssemblyName>
+        <RootNamespace>QuickLook.Plugin.ShellViewer</RootNamespace>
+        <AssemblyName>QuickLook.Plugin.ShellViewer</AssemblyName>
         <FileAlignment>512</FileAlignment>
         <SignAssembly>false</SignAssembly>
         <UseWPF>true</UseWPF>
@@ -22,7 +22,7 @@
         <DebugSymbols>true</DebugSymbols>
         <DebugType>full</DebugType>
         <Optimize>false</Optimize>
-        <OutputPath>..\..\Build\Debug\QuickLook.Plugin\QuickLook.Plugin.CLSIDViewer\</OutputPath>
+        <OutputPath>..\..\Build\Debug\QuickLook.Plugin\QuickLook.Plugin.ShellViewer\</OutputPath>
         <DefineConstants>DEBUG;TRACE</DefineConstants>
         <ErrorReport>prompt</ErrorReport>
     </PropertyGroup>
@@ -31,7 +31,7 @@
         <DebugSymbols>true</DebugSymbols>
         <DebugType>full</DebugType>
         <Optimize>false</Optimize>
-        <OutputPath>..\..\Build\Debug\QuickLook.Plugin\QuickLook.Plugin.CLSIDViewer\</OutputPath>
+        <OutputPath>..\..\Build\Debug\QuickLook.Plugin\QuickLook.Plugin.ShellViewer\</OutputPath>
         <DefineConstants>DEBUG;TRACE</DefineConstants>
         <ErrorReport>prompt</ErrorReport>
     </PropertyGroup>
@@ -39,7 +39,7 @@
     <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|AnyCPU'">
         <DebugType>pdbonly</DebugType>
         <Optimize>true</Optimize>
-        <OutputPath>..\..\Build\Release\QuickLook.Plugin\QuickLook.Plugin.CLSIDViewer\</OutputPath>
+        <OutputPath>..\..\Build\Release\QuickLook.Plugin\QuickLook.Plugin.ShellViewer\</OutputPath>
         <DefineConstants>TRACE</DefineConstants>
         <ErrorReport>prompt</ErrorReport>
     </PropertyGroup>
@@ -47,7 +47,7 @@
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">
         <DebugType>pdbonly</DebugType>
         <Optimize>true</Optimize>
-        <OutputPath>..\..\Build\Release\QuickLook.Plugin\QuickLook.Plugin.CLSIDViewer\</OutputPath>
+        <OutputPath>..\..\Build\Release\QuickLook.Plugin\QuickLook.Plugin.ShellViewer\</OutputPath>
         <DefineConstants>TRACE</DefineConstants>
         <ErrorReport>prompt</ErrorReport>
     </PropertyGroup>
