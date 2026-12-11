@@ -16,3 +16,8 @@
 
 **Important Note:**
 When implementing or updating multilingual support in QuickLook or its plugins, **all supported languages must be present and fully localized in the XML files**. Partial or missing translations are not permitted.
+
+### Commit Messages
+
+- Write commit subjects in the imperative mood, matching recent history on this repo.
+- Do not end the commit subject (or any commit message line) with a trailing period (`.`).
