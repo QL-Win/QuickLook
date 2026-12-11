@@ -120,7 +120,7 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
 
         ShowMeta();
         Theme = ContextObject.Theme;
-        CanvasTheme = (Themes)SettingHelper.Get(SettingHelper.KeyLastCanvasTheme, (int)Theme, "QuickLook.Plugin.ImageViewer");
+        CanvasTheme = LoadCanvasTheme();
     }
 
     public bool ZoomWithControlKey
@@ -409,6 +409,19 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
         CanvasTheme = CanvasTheme == Themes.Dark ? Themes.Light : Themes.Dark;
 
         SettingHelper.Set(SettingHelper.KeyLastCanvasTheme, (int)CanvasTheme, "QuickLook.Plugin.ImageViewer");
+    }
+
+    private static Themes LoadCanvasTheme()
+    {
+        const string domain = "QuickLook.Plugin.ImageViewer";
+        var stored = SettingHelper.Get(SettingHelper.KeyLastCanvasTheme, -1, domain);
+        if (stored == (int)Themes.Dark || stored == (int)Themes.Light)
+            return (Themes)stored;
+
+        var legacy = SettingHelper.Get("LastTheme", (int)Themes.Dark, domain);
+        var canvas = legacy == (int)Themes.Light ? Themes.Light : Themes.Dark;
+        SettingHelper.Set(SettingHelper.KeyLastCanvasTheme, (int)canvas, domain);
+        return canvas;
     }
 
     private void ShowMeta()

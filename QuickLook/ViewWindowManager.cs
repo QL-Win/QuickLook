@@ -260,6 +260,11 @@ public class ViewWindowManager : IDisposable
         };
     }
 
+    public void ApplyAppTheme()
+    {
+        _viewerWindow?.SwitchTheme(Themes.None);
+    }
+
     public static ViewWindowManager GetInstance()
     {
         return _instance ??= new ViewWindowManager();

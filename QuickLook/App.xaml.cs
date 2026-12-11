@@ -257,8 +257,7 @@ public partial class App : Application
         base.OnStartup(e);
 
         // Set initial theme based on system or user settings
-        var appTheme = SettingHelper.Get(SettingHelper.KeyAppTheme, (int)AppThemeMode.Auto, "QuickLook");
-        SetTheme((AppThemeMode)appTheme);
+        SetTheme(GetSavedThemeMode());
 
         // Tear down SystemEvents before Windows kills the process on shutdown.
         // https://github.com/QL-Win/QuickLook/issues/1782
@@ -455,19 +454,29 @@ public partial class App : Application
         PipeServerManager.GetInstance();
     }
 
-    public static void SetTheme(AppThemeMode theme)
+    public static AppThemeMode GetSavedThemeMode()
+    {
+        var stored = SettingHelper.Get(SettingHelper.KeyAppTheme, (int)AppThemeMode.Auto, "QuickLook");
+        return Enum.IsDefined(typeof(AppThemeMode), stored)
+            ? (AppThemeMode)stored
+            : AppThemeMode.Auto;
+    }
+
+    public static bool IsDarkMode(AppThemeMode theme)
     {
         switch (theme)
         {
             case AppThemeMode.Light:
-                ThemeManager.Apply(ApplicationTheme.Light);
-                break;
+                return false;
             case AppThemeMode.Dark:
-                ThemeManager.Apply(ApplicationTheme.Dark);
-                break;
+                return true;
             default:
-                ThemeManager.Apply(OSThemeHelper.AppsUseDarkTheme() ? ApplicationTheme.Dark : ApplicationTheme.Light);
-                break;
+                return OSThemeHelper.AppsUseDarkTheme();
         }
+    }
+
+    public static void SetTheme(AppThemeMode theme)
+    {
+        ThemeManager.Apply(IsDarkMode(theme) ? ApplicationTheme.Dark : ApplicationTheme.Light);
     }
 }

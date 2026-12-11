@@ -80,10 +80,11 @@ internal partial class TrayIconManager : IDisposable
                     Header = TranslationHelper.Get("Icon_ThemeAuto", failsafe: "Theme: Auto"),
                     Command = new RelayCommand(() =>
                     {
-                        var current = SettingHelper.Get(SettingHelper.KeyAppTheme, (int)AppThemeMode.Auto, "QuickLook");
-                        var next = (AppThemeMode)((current + 1) % 3);
+                        var current = App.GetSavedThemeMode();
+                        var next = (AppThemeMode)(((int)current + 1) % 3);
                         SettingHelper.Set(SettingHelper.KeyAppTheme, (int)next, "QuickLook");
                         App.SetTheme(next);
+                        ViewWindowManager.GetInstance().ApplyAppTheme();
                     }),
                 },
                 _itemAutorun = new TrayMenuItem()
@@ -125,7 +126,7 @@ internal partial class TrayIconManager : IDisposable
         {
             _itemAutorun.IsChecked = AutoStartupHelper.IsAutorun();
             _itemCloseOnLostFocus.IsChecked = SettingHelper.Get("CloseOnLostFocus", false);
-            var theme = (AppThemeMode)SettingHelper.Get(SettingHelper.KeyAppTheme, (int)AppThemeMode.Auto, "QuickLook");
+            var theme = App.GetSavedThemeMode();
             _itemThemeCycle.Header = theme == AppThemeMode.Light ? TranslationHelper.Get("Icon_ThemeLight", failsafe: "Theme: Light") :
                                      theme == AppThemeMode.Dark ? TranslationHelper.Get("Icon_ThemeDark", failsafe: "Theme: Dark") :
                                      TranslationHelper.Get("Icon_ThemeAuto", failsafe: "Theme: Auto");

@@ -16,7 +16,6 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using QuickLook.Common.Annotations;
-using QuickLook.Common.Helpers;
 using QuickLook.Common.Plugin;
 using System;
 using System.ComponentModel;
@@ -104,7 +103,7 @@ public partial class ViewerWindow : INotifyPropertyChanged
         switch (theme)
         {
             case Themes.None:
-                isDark = OSThemeHelper.AppsUseDarkTheme();
+                isDark = App.IsDarkMode(App.GetSavedThemeMode());
                 break;
 
             case Themes.Dark:
