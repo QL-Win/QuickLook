@@ -34,6 +34,12 @@ internal sealed class WebPAnimationInfo
     public int Height { get; set; }
 
     public int FrameCount { get; set; }
+
+    public bool HasAlpha { get; set; }
+
+    public long FirstFrameOffset { get; set; }
+
+    public long FirstFrameLength { get; set; }
 }
 
 /// <summary>
@@ -43,9 +49,16 @@ internal sealed class WebPAnimationInfo
 internal static class WebPAnimationInspector
 {
     private const byte AnimationFlag = 0x02;
+    private const byte AlphaFlag = 0x10;
+    private const int RiffHeaderSize = 12;
+    private const int ChunkHeaderSize = 8;
+    private const int Vp8xPayloadSize = 10;
+    private const int AnimPayloadSize = 6;
+    private const int AnmfHeaderSize = 16;
+    private const int MaxOtherChunkCount = 64;
 
     public static WebPAnimationInspectionStatus Inspect(
-        string fileName,
+        Stream stream,
         int maxFrameCount,
         out WebPAnimationInfo info,
         out string error)
@@ -53,137 +66,189 @@ internal static class WebPAnimationInspector
         info = new WebPAnimationInfo();
         error = null;
 
+        long riffEnd;
+        long position;
+
         try
         {
-            using var stream = new FileStream(
-                fileName,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete);
-
-            if (stream.Length < 12)
+            // Only a container whose first chunk is VP8X with the animation flag can be animated.
+            // Everything else goes to the static decoder unchanged, which tolerates quirks rejected here.
+            if (!ReadAnimatedCanvas(stream, info, out riffEnd, out position))
                 return WebPAnimationInspectionStatus.NotAnimated;
+        }
+        catch (Exception e) when (IsReadError(e))
+        {
+            return WebPAnimationInspectionStatus.NotAnimated;
+        }
 
-            var header = new byte[12];
-            ReadExactly(stream, header, header.Length);
-
-            if (!IsFourCc(header, 0, "RIFF") || !IsFourCc(header, 8, "WEBP"))
-                return WebPAnimationInspectionStatus.NotAnimated;
-
-            var riffSize = BitConverter.ToUInt32(header, 4);
-            if (riffSize < 4)
-                return Invalid(info, out error, "RIFF 容器长度无效");
-
-            var riffEnd = 8L + riffSize;
-            if (riffEnd > stream.Length)
-                return Invalid(info, out error, "RIFF 容器被截断");
-
-            var hasVp8x = false;
-            var animationFlagSet = false;
-            var hasAnimChunk = false;
-            var position = 12L;
-            var chunkHeader = new byte[16];
-
-            while (position + 8 <= riffEnd)
-            {
-                stream.Position = position;
-                ReadExactly(stream, chunkHeader, 8);
-
-                var chunkSize = BitConverter.ToUInt32(chunkHeader, 4);
-                var dataStart = position + 8;
-                var nextPosition = dataStart + chunkSize + (chunkSize & 1);
-
-                if (nextPosition < dataStart || nextPosition > riffEnd)
-                    return Invalid(info, out error, "WebP 数据块长度无效");
-
-                if (IsFourCc(chunkHeader, 0, "VP8X"))
-                {
-                    if (hasVp8x || chunkSize < 10)
-                        return Invalid(info, out error, "VP8X 数据块无效");
-
-                    hasVp8x = true;
-                    stream.Position = dataStart;
-                    ReadExactly(stream, chunkHeader, 10);
-
-                    animationFlagSet = (chunkHeader[0] & AnimationFlag) != 0;
-                    info.Width = ReadUInt24LittleEndian(chunkHeader, 4) + 1;
-                    info.Height = ReadUInt24LittleEndian(chunkHeader, 7) + 1;
-                }
-                else if (IsFourCc(chunkHeader, 0, "ANIM"))
-                {
-                    if (chunkSize < 6)
-                        return Invalid(info, out error, "ANIM 数据块无效");
-
-                    hasAnimChunk = true;
-                }
-                else if (IsFourCc(chunkHeader, 0, "ANMF"))
-                {
-                    if (chunkSize < 16 || !hasVp8x || info.Width <= 0 || info.Height <= 0)
-                        return Invalid(info, out error, "ANMF 数据块缺少有效的画布信息");
-
-                    if (info.FrameCount >= maxFrameCount)
-                        return Invalid(info, out error, $"动画帧数超过上限 {maxFrameCount}");
-
-                    stream.Position = dataStart;
-                    ReadExactly(stream, chunkHeader, 12);
-
-                    var frameX = ReadUInt24LittleEndian(chunkHeader, 0) * 2L;
-                    var frameY = ReadUInt24LittleEndian(chunkHeader, 3) * 2L;
-                    var frameWidth = ReadUInt24LittleEndian(chunkHeader, 6) + 1L;
-                    var frameHeight = ReadUInt24LittleEndian(chunkHeader, 9) + 1L;
-
-                    if (frameX + frameWidth > info.Width || frameY + frameHeight > info.Height)
-                        return Invalid(info, out error, "动画帧超出 WebP 画布范围");
-
-                    info.FrameCount++;
-                }
-
-                position = nextPosition;
-            }
-
-            if (!hasVp8x)
-            {
-                return info.FrameCount > 0
-                    ? Invalid(info, out error, "动画 WebP 缺少 VP8X 数据块")
-                    : WebPAnimationInspectionStatus.NotAnimated;
-            }
-
-            if (!animationFlagSet)
-            {
-                return info.FrameCount > 0
-                    ? Invalid(info, out error, "WebP 动画标志与 ANMF 数据块不一致")
-                    : WebPAnimationInspectionStatus.NotAnimated;
-            }
-
-            if (!hasAnimChunk || info.FrameCount < 2)
-                return Invalid(info, out error, "动画 WebP 的帧信息不完整");
-
+        try
+        {
+            ReadFrames(stream, maxFrameCount, info, riffEnd, position);
             return WebPAnimationInspectionStatus.Animated;
         }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException)
+        catch (Exception e) when (e is InvalidDataException || IsReadError(e))
         {
-            return Invalid(info, out error, e.Message);
+            error = e.Message;
+            return WebPAnimationInspectionStatus.Invalid;
         }
     }
 
-    private static WebPAnimationInspectionStatus Invalid(
-        WebPAnimationInfo info,
-        out string error,
-        string message)
+    /// <summary>
+    /// Copies the canvas header and the first ANMF chunk into a one-frame animated WebP,
+    /// so a static preview decodes a single frame instead of the whole animation.
+    /// </summary>
+    public static byte[] ReadFirstFrame(Stream stream, WebPAnimationInfo info, long maxFrameBytes)
     {
-        error = message;
-        return WebPAnimationInspectionStatus.Invalid;
+        if (info.FirstFrameLength <= 0 || info.FirstFrameLength > maxFrameBytes)
+            return null;
+
+        const int prefixSize = RiffHeaderSize + ChunkHeaderSize + Vp8xPayloadSize + ChunkHeaderSize + AnimPayloadSize;
+        var data = new byte[prefixSize + info.FirstFrameLength];
+
+        WriteFourCc(data, 0, "RIFF");
+        WriteUInt32LittleEndian(data, 4, (uint)(data.Length - 8));
+        WriteFourCc(data, 8, "WEBP");
+        WriteFourCc(data, 12, "VP8X");
+        WriteUInt32LittleEndian(data, 16, Vp8xPayloadSize);
+        data[20] = (byte)(AnimationFlag | (info.HasAlpha ? AlphaFlag : 0));
+        WriteUInt24LittleEndian(data, 24, info.Width - 1);
+        WriteUInt24LittleEndian(data, 27, info.Height - 1);
+        WriteFourCc(data, 30, "ANIM");
+        WriteUInt32LittleEndian(data, 34, AnimPayloadSize);
+
+        stream.Position = info.FirstFrameOffset;
+        ReadExactly(stream, data, prefixSize, (int)info.FirstFrameLength);
+
+        return IsFourCc(data, prefixSize, "ANMF") ? data : null;
     }
 
-    private static void ReadExactly(Stream stream, byte[] buffer, int count)
+    private static bool ReadAnimatedCanvas(
+        Stream stream,
+        WebPAnimationInfo info,
+        out long riffEnd,
+        out long position)
     {
-        var offset = 0;
+        riffEnd = 0;
+        position = 0;
 
-        while (offset < count)
+        const int headerSize = RiffHeaderSize + ChunkHeaderSize + Vp8xPayloadSize;
+        if (stream.Length < headerSize)
+            return false;
+
+        var header = new byte[headerSize];
+        stream.Position = 0;
+        ReadExactly(stream, header, 0, headerSize);
+
+        if (!IsFourCc(header, 0, "RIFF") || !IsFourCc(header, 8, "WEBP") || !IsFourCc(header, 12, "VP8X"))
+            return false;
+
+        var vp8xSize = BitConverter.ToUInt32(header, 16);
+        var flags = header[20];
+        if (vp8xSize < Vp8xPayloadSize || (flags & AnimationFlag) == 0)
+            return false;
+
+        info.HasAlpha = (flags & AlphaFlag) != 0;
+        info.Width = ReadUInt24LittleEndian(header, 24) + 1;
+        info.Height = ReadUInt24LittleEndian(header, 27) + 1;
+
+        riffEnd = 8L + BitConverter.ToUInt32(header, 4);
+        position = RiffHeaderSize + ChunkHeaderSize + vp8xSize + (vp8xSize & 1);
+        return true;
+    }
+
+    private static void ReadFrames(
+        Stream stream,
+        int maxFrameCount,
+        WebPAnimationInfo info,
+        long riffEnd,
+        long position)
+    {
+        var end = Math.Min(riffEnd, stream.Length);
+        var chunkHeader = new byte[AnmfHeaderSize];
+        var hasAnimChunk = false;
+        var otherChunkCount = 0;
+
+        while (position + ChunkHeaderSize <= end)
         {
-            var read = stream.Read(buffer, offset, count - offset);
+            stream.Position = position;
+            ReadExactly(stream, chunkHeader, 0, ChunkHeaderSize);
+
+            var chunkSize = BitConverter.ToUInt32(chunkHeader, 4);
+            var dataStart = position + ChunkHeaderSize;
+            var nextPosition = dataStart + chunkSize + (chunkSize & 1);
+
+            if (nextPosition > end)
+                throw new InvalidDataException("WebP chunk extends past the end of the container");
+
+            if (IsFourCc(chunkHeader, 0, "ANMF"))
+            {
+                if (chunkSize < AnmfHeaderSize)
+                    throw new InvalidDataException("ANMF chunk is too small");
+
+                if (info.FrameCount >= maxFrameCount)
+                    throw new InvalidDataException($"Animation has more than {maxFrameCount} frames");
+
+                ReadExactly(stream, chunkHeader, 0, 12);
+
+                var frameX = ReadUInt24LittleEndian(chunkHeader, 0) * 2L;
+                var frameY = ReadUInt24LittleEndian(chunkHeader, 3) * 2L;
+                var frameWidth = ReadUInt24LittleEndian(chunkHeader, 6) + 1L;
+                var frameHeight = ReadUInt24LittleEndian(chunkHeader, 9) + 1L;
+
+                if (frameX + frameWidth > info.Width || frameY + frameHeight > info.Height)
+                    throw new InvalidDataException("Animation frame lies outside the WebP canvas");
+
+                if (info.FrameCount == 0)
+                {
+                    info.FirstFrameOffset = position;
+                    info.FirstFrameLength = nextPosition - position;
+                }
+
+                info.FrameCount++;
+
+                if (!hasAnimChunk)
+                    throw new InvalidDataException("ANMF chunk appears before the ANIM chunk");
+            }
+            else if (IsFourCc(chunkHeader, 0, "ANIM"))
+            {
+                if (chunkSize < AnimPayloadSize)
+                    throw new InvalidDataException("ANIM chunk is too small");
+
+                hasAnimChunk = true;
+            }
+            else if (IsFourCc(chunkHeader, 0, "VP8X"))
+            {
+                throw new InvalidDataException("WebP container has more than one VP8X chunk");
+            }
+            else if (++otherChunkCount > MaxOtherChunkCount)
+            {
+                throw new InvalidDataException($"WebP container has more than {MaxOtherChunkCount} non-frame chunks");
+            }
+
+            position = nextPosition;
+        }
+
+        if (riffEnd > stream.Length)
+            throw new InvalidDataException("WebP container is truncated");
+
+        if (info.FrameCount == 0)
+            throw new InvalidDataException("Animated WebP has no frames");
+    }
+
+    private static bool IsReadError(Exception e)
+    {
+        return e is IOException || e is UnauthorizedAccessException || e is ArgumentException;
+    }
+
+    private static void ReadExactly(Stream stream, byte[] buffer, int offset, int count)
+    {
+        var end = offset + count;
+
+        while (offset < end)
+        {
+            var read = stream.Read(buffer, offset, end - offset);
             if (read == 0)
-                throw new EndOfStreamException("WebP 数据意外结束");
+                throw new EndOfStreamException("WebP data ended unexpectedly");
 
             offset += read;
         }
@@ -202,5 +267,26 @@ internal static class WebPAnimationInspector
         return buffer[offset]
             | (buffer[offset + 1] << 8)
             | (buffer[offset + 2] << 16);
+    }
+
+    private static void WriteFourCc(byte[] buffer, int offset, string value)
+    {
+        for (var i = 0; i < 4; i++)
+            buffer[offset + i] = (byte)value[i];
+    }
+
+    private static void WriteUInt24LittleEndian(byte[] buffer, int offset, int value)
+    {
+        buffer[offset] = (byte)value;
+        buffer[offset + 1] = (byte)(value >> 8);
+        buffer[offset + 2] = (byte)(value >> 16);
+    }
+
+    private static void WriteUInt32LittleEndian(byte[] buffer, int offset, uint value)
+    {
+        buffer[offset] = (byte)value;
+        buffer[offset + 1] = (byte)(value >> 8);
+        buffer[offset + 2] = (byte)(value >> 16);
+        buffer[offset + 3] = (byte)(value >> 24);
     }
 }

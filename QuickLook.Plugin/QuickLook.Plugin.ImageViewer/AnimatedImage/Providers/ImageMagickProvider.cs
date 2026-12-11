@@ -80,22 +80,11 @@ internal class ImageMagickProvider : AnimationProvider
 
     protected virtual BitmapSource GetRenderedFrame()
     {
-        var fullSize = Meta.GetSize();
-
         // Large Photoshop documents: keep the embedded thumbnail only; do not Magick-decode.
         if (ShouldUsePhotoshopThumbnailOnly(Path.LocalPath))
             return null;
 
-        var settings = new MagickReadSettings
-        {
-            BackgroundColor = MagickColors.None,
-            Defines = new DngReadDefines
-            {
-                OutputColor = DngOutputColor.SRGB,
-                UseCameraWhiteBalance = true,
-                DisableAutoBrightness = false,
-            }
-        };
+        var settings = CreateReadSettings();
 
         IMagickImage<byte> mi = null;
         var isImageOwned = false;  // Track whether this provider owns the Magick image instance and must dispose it.
@@ -122,28 +111,8 @@ internal class ImageMagickProvider : AnimationProvider
                 mi = new MagickImage(Path.LocalPath, settings);
                 isImageOwned = true; // New MagickImage created here must be disposed by this provider.
             }
-            if (SettingHelper.Get("UseColorProfile", false, "QuickLook.Plugin.ImageViewer"))
-            {
-                if (mi.ColorSpace == ColorSpace.RGB || mi.ColorSpace == ColorSpace.sRGB || mi.ColorSpace == ColorSpace.scRGB)
-                {
-                    mi.SetProfile(ColorProfiles.SRGB);
-                    if (ContextObject.ColorProfileName != null)
-                        mi.SetProfile(new ColorProfile(ContextObject.ColorProfileName)); // map to monitor color
-                }
-            }
 
-            mi.AutoOrient();
-
-            if (mi.Width != (int)fullSize.Width || mi.Height != (int)fullSize.Height)
-                mi.Resize((uint)fullSize.Width, (uint)fullSize.Height);
-
-            mi.Density = new Density(DisplayDeviceHelper.DefaultDpi * DisplayDeviceHelper.GetCurrentScaleFactor().Horizontal,
-                DisplayDeviceHelper.DefaultDpi * DisplayDeviceHelper.GetCurrentScaleFactor().Vertical);
-
-            var img = mi.ToBitmapSourceWithDensity();
-
-            img.Freeze();
-            return img;
+            return RenderMagickImage(mi);
         }
         catch (Exception e)
         {
@@ -155,6 +124,49 @@ internal class ImageMagickProvider : AnimationProvider
             if (isImageOwned)
                 mi?.Dispose();
         }
+    }
+
+    protected static MagickReadSettings CreateReadSettings()
+    {
+        return new MagickReadSettings
+        {
+            BackgroundColor = MagickColors.None,
+            Defines = new DngReadDefines
+            {
+                OutputColor = DngOutputColor.SRGB,
+                UseCameraWhiteBalance = true,
+                DisableAutoBrightness = false,
+            }
+        };
+    }
+
+    protected BitmapSource RenderMagickImage(IMagickImage<byte> mi)
+    {
+        var fullSize = Meta.GetSize();
+
+        if (SettingHelper.Get("UseColorProfile", false, "QuickLook.Plugin.ImageViewer"))
+        {
+            if (mi.ColorSpace == ColorSpace.RGB || mi.ColorSpace == ColorSpace.sRGB || mi.ColorSpace == ColorSpace.scRGB)
+            {
+                mi.SetProfile(ColorProfiles.SRGB);
+                if (ContextObject.ColorProfileName != null)
+                    mi.SetProfile(new ColorProfile(ContextObject.ColorProfileName)); // map to monitor color
+            }
+        }
+
+        mi.AutoOrient();
+
+        // Meta.GetSize() returns Size.Empty when neither exiv2 nor ImageMagick can read the size.
+        if (!fullSize.IsEmpty && (mi.Width != (int)fullSize.Width || mi.Height != (int)fullSize.Height))
+            mi.Resize((uint)fullSize.Width, (uint)fullSize.Height);
+
+        mi.Density = new Density(DisplayDeviceHelper.DefaultDpi * DisplayDeviceHelper.GetCurrentScaleFactor().Horizontal,
+            DisplayDeviceHelper.DefaultDpi * DisplayDeviceHelper.GetCurrentScaleFactor().Vertical);
+
+        var img = mi.ToBitmapSourceWithDensity();
+
+        img.Freeze();
+        return img;
     }
 
     private static bool ShouldUsePhotoshopThumbnailOnly(string path)
