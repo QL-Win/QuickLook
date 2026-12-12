@@ -77,7 +77,7 @@ internal static class Helper
         if (index != -1)
         {
             var fullLine = lines.GetValue(index);
-            return fullLine.ToString().Substring(fullLine.ToString().LastIndexOf('=') + 1);
+            return fullLine.ToString().Substring(fullLine.ToString().IndexOf('=') + 1);
         }
 
         return url;
