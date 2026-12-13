@@ -47,8 +47,14 @@ internal static class WindowsThumbnailProvider
     [ComImport, Guid("46EB5926-582E-4017-9FDF-E8998DAA0950"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IImageList
     {
-        [PreserveSig] int _0(); [PreserveSig] int _1(); [PreserveSig] int _2(); [PreserveSig] int _3();
-        [PreserveSig] int _4(); [PreserveSig] int _5(); [PreserveSig] int _6();
+        // IImageList vtable slots 0-6 (after IUnknown):
+        [PreserveSig] int _0(); // Add
+        [PreserveSig] int _1(); // ReplaceIcon
+        [PreserveSig] int _2(); // SetOverlayImage
+        [PreserveSig] int _3(); // Replace
+        [PreserveSig] int _4(); // AddMasked
+        [PreserveSig] int _5(); // Draw
+        [PreserveSig] int _6(); // Remove
         [PreserveSig] int GetIcon(int i, int flags, out IntPtr picon);
     }
 

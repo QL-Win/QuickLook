@@ -1,4 +1,4 @@
-// Copyright © 2017-2026 QL-Win Contributors
+﻿// Copyright © 2017-2026 QL-Win Contributors
 // 
 // This file is part of QuickLook program.
 // 
@@ -41,7 +41,7 @@ namespace
         if (SUCCEEDED(shellItem->GetDisplayName(SIGDN_NORMALDISPLAY, &name)) && name)
         {
             for (PWSTR p = name; *p; ++p)
-                if (*p == L'|') *p = L'_';
+                if (*p == L'\x1F') *p = L'_';
         }
 
         SFGAOF attribs = 0;
@@ -81,7 +81,7 @@ namespace
         SHFILEINFOW sfi = {};
         int iconIndex = (pidlFull && SHGetFileInfoW((PCWSTR)pidlFull, 0, &sfi, sizeof(sfi), SHGFI_PIDL | SHGFI_SYSICONINDEX)) ? sfi.iIcon : -1;
 
-        if (FAILED(StringCchPrintfW(buffer, MAX_PATH_EX, L"::QL_VIRTUAL|%lld|%llu|%d|%s|%s",
+        if (FAILED(StringCchPrintfW(buffer, MAX_PATH_EX, L"::QL_VIRTUAL\x1F%lld\x1F%llu\x1F%d\x1F%s\x1F%s",
             size, ft, iconIndex, name ? (PCWSTR)name : L"", pszPath)))
         {
             buffer[0] = L'\0';

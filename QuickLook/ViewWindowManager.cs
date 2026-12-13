@@ -1,4 +1,4 @@
-// Copyright © 2017-2026 QL-Win Contributors
+﻿// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -225,8 +225,6 @@ public class ViewWindowManager : IDisposable
         if (!IsPhysicalPathPreviewable(path))
             return;
 
-        _invokedPath = path;
-
         RunFocusMonitor();
 
         var matchedPlugin = PluginManager.GetInstance().LoadedPlugins.Find(p =>
@@ -236,6 +234,7 @@ public class ViewWindowManager : IDisposable
 
         if (matchedPlugin != null)
         {
+            _invokedPath = path;
             BeginShowNewWindow(path, matchedPlugin);
         }
     }

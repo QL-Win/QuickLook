@@ -54,9 +54,20 @@ public partial class InfoPanel : UserControl
 
             totalSize.Text = vInfo.FileSize is long size ? size.ToPrettySize(2) : string.Empty;
 
-            var icon = WindowsThumbnailProvider.GetJumboIcon(vInfo.IconIndex);
-            image.Source = icon;
-            image.Opacity = icon != null ? 1 : 0;
+            var iconIndex = vInfo.IconIndex;
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    var icon = WindowsThumbnailProvider.GetJumboIcon(iconIndex);
+                    if (icon != null)
+                        Dispatcher.BeginInvoke(new Action(() => image.Source = icon));
+                }
+                catch (Exception e)
+                {
+                    System.Diagnostics.Debug.WriteLine(e);
+                }
+            });
             return;
         }
 

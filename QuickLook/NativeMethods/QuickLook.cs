@@ -1,4 +1,4 @@
-// Copyright © 2017-2026 QL-Win Contributors
+﻿// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -29,8 +29,9 @@ namespace QuickLook.NativeMethods;
 
 internal readonly struct VirtualItemInfo
 {
-    public const string Prefix = "::QL_VIRTUAL|";
-    private const long MaxFileTime = 2650467743999999999L; // DateTime.MaxValue.ToFileTime()
+    public const char Separator = '\x1F';
+    public const string Prefix = "::QL_VIRTUAL\x1F";
+    private const long MaxFileTimeUtc = 2650467743999999999L; // DateTime.MaxValue.ToFileTimeUtc()
 
     public string DisplayName { get; }
     public long? FileSize { get; }
@@ -40,16 +41,15 @@ internal readonly struct VirtualItemInfo
 
     public string EffectiveName => string.IsNullOrEmpty(DisplayName) ? ParsingName : DisplayName;
 
-    public static bool IsVirtual(string path) =>
-        !string.IsNullOrEmpty(path) && path.StartsWith(Prefix, StringComparison.Ordinal);
+    public static bool IsVirtual(string path) => TryParse(path, out _);
 
     public static bool TryParse(string path, out VirtualItemInfo info)
     {
         info = default;
-        if (!IsVirtual(path))
+        if (string.IsNullOrEmpty(path) || !path.StartsWith(Prefix, StringComparison.Ordinal))
             return false;
 
-        var parts = path.Substring(Prefix.Length).Split(new[] { '|' }, 5);
+        var parts = path.Substring(Prefix.Length).Split(new[] { Separator }, 5);
         if (parts.Length < 5)
             return false;
 
@@ -57,8 +57,18 @@ internal readonly struct VirtualItemInfo
         _ = long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var fileTime);
         var iconIndex = int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var idx) ? idx : -1;
 
-        DateTime? dt = (fileTime > 0 && fileTime <= MaxFileTime)
-            ? DateTime.FromFileTime(fileTime) : null;
+        DateTime? dt = null;
+        if (fileTime > 0 && fileTime <= MaxFileTimeUtc)
+        {
+            try
+            {
+                dt = DateTime.FromFileTimeUtc(fileTime).ToLocalTime();
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                dt = null;
+            }
+        }
 
         info = new VirtualItemInfo(parts[3], fileSize, dt, iconIndex, parts[4]);
         return true;
