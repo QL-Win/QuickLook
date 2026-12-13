@@ -18,6 +18,7 @@
 using Microsoft.Win32;
 using QuickLook.Common.Helpers;
 using QuickLook.Helpers;
+using QuickLook.Interop;
 using QuickLook.NativeMethods;
 using System;
 using System.Collections.Generic;
@@ -286,6 +287,7 @@ public partial class App : Application
         _isRunning.ReleaseMutex();
 
         PipeServerManager.GetInstance().Dispose();
+        InteropServer.GetInstance().Dispose();
         TrayIconManager.GetInstance().Dispose();
         KeystrokeDispatcher.GetInstance().Dispose();
         ViewWindowManager.GetInstance().Dispose();
@@ -445,6 +447,7 @@ public partial class App : Application
         ViewWindowManager.GetInstance();
         KeystrokeDispatcher.GetInstance();
         PipeServerManager.GetInstance();
+        InteropServer.GetInstance();
     }
 
     public static void SetTheme(AppThemeMode theme)

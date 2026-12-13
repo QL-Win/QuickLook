@@ -25,17 +25,45 @@ using System.Runtime.ExceptionServices;
 
 namespace QuickLook;
 
+public enum PreviewResult
+{
+    Opened,
+    Unchanged,
+    NotFound,
+    Filtered,
+}
+
 public class ViewWindowManager : IDisposable
 {
     private static ViewWindowManager _instance;
 
     private string _invokedPath = string.Empty;
     private ViewerWindow _viewerWindow;
+    private bool _isReplacingFailedWindow;
 
     internal ViewWindowManager()
     {
         InitNewViewerWindow();
     }
+
+    /// <summary>
+    /// Raised on the UI thread after a new path starts loading in the managed viewer window.
+    /// </summary>
+    internal event Action PreviewInvoked;
+
+    /// <summary>
+    /// Raised on the UI thread after the managed viewer window closes.
+    /// </summary>
+    internal event Action PreviewClosed;
+
+    /// <summary>
+    /// Raised on the UI thread after the managed viewer window is pinned and stops being managed.
+    /// </summary>
+    internal event Action PreviewDetached;
+
+    internal bool IsPreviewVisible => _viewerWindow.IsVisible;
+
+    internal string InvokedPath => _invokedPath;
 
     public void Dispose()
     {
@@ -104,6 +132,8 @@ public class ViewWindowManager : IDisposable
         _viewerWindow.Pinned = true;
 
         InitNewViewerWindow();
+
+        PreviewDetached?.Invoke();
     }
 
     public void SwitchPreview(string path = null)
@@ -128,37 +158,42 @@ public class ViewWindowManager : IDisposable
 
         var cli = new CommandLineParser(options.Split(','));
 
-        if (cli.Has("top"))
+        ApplyPreviewOptions(cli.Has("top"), cli.Has("pin"));
+    }
+
+    internal void ApplyPreviewOptions(bool topmost, bool pin)
+    {
+        if (topmost)
         {
             _viewerWindow.Topmost = true;
             _viewerWindow.buttonTop.Tag = "Top";
         }
-        if (cli.Has("pin"))
+        if (pin)
         {
             _viewerWindow.Pinned = true;
             ForgetCurrentWindow();
         }
     }
 
-    public void InvokePreview(string path = null)
+    public PreviewResult InvokePreview(string path = null)
     {
         if (string.IsNullOrEmpty(path))
             path = NativeMethods.QuickLook.GetCurrentSelection();
 
         if (string.IsNullOrEmpty(path))
-            return;
+            return PreviewResult.NotFound;
 
         if (_viewerWindow.IsVisible && path == _invokedPath)
-            return;
+            return PreviewResult.Unchanged;
 
         var isDirectory = Directory.Exists(path);
         if (!isDirectory && !File.Exists(path))
             if (!path.StartsWith("::")) // CLSID
-                return;
+                return PreviewResult.NotFound;
 
         // Check extension filtering before proceeding (skip for directories)
         if (!isDirectory && !ExtensionFilterHelper.IsExtensionAllowed(path))
-            return;
+            return PreviewResult.Filtered;
 
         _invokedPath = path;
 
@@ -167,6 +202,10 @@ public class ViewWindowManager : IDisposable
         var matchedPlugin = PluginManager.GetInstance().FindMatch(path);
 
         BeginShowNewWindow(path, matchedPlugin);
+
+        PreviewInvoked?.Invoke();
+
+        return PreviewResult.Opened;
     }
 
     public void InvokePluginPreview(string plugin, string path = null)
@@ -226,8 +265,18 @@ public class ViewWindowManager : IDisposable
     private void CurrentPluginFailed(string path, ExceptionDispatchInfo e)
     {
         var plugin = _viewerWindow.Plugin?.GetType();
+        var retryWithDefaultPlugin = plugin != PluginManager.GetInstance().DefaultPlugin.GetType();
 
-        _viewerWindow.Close();
+        // The same preview reopens with the default plugin, so this close is not reported as PreviewClosed
+        _isReplacingFailedWindow = retryWithDefaultPlugin;
+        try
+        {
+            _viewerWindow.Close();
+        }
+        finally
+        {
+            _isReplacingFailedWindow = false;
+        }
 
         TrayIconManager.ShowNotification($"Failed to preview {Path.GetFileName(path)}",
             "Consider reporting this incident to QuickLook’s author.", true);
@@ -236,7 +285,7 @@ public class ViewWindowManager : IDisposable
 
         ProcessHelper.WriteLog(e.SourceException.ToString());
 
-        if (plugin != PluginManager.GetInstance().DefaultPlugin.GetType())
+        if (retryWithDefaultPlugin)
             BeginShowNewWindow(path, PluginManager.GetInstance().DefaultPlugin);
         else
             e.Throw();
@@ -257,6 +306,8 @@ public class ViewWindowManager : IDisposable
                 return;
             StopFocusMonitor();
             InitNewViewerWindow();
+            if (!_isReplacingFailedWindow)
+                PreviewClosed?.Invoke();
         };
     }
 

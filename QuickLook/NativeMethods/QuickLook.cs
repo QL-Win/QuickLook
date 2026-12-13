@@ -15,6 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using QuickLook.Interop;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -83,6 +84,9 @@ internal static class QuickLook
 
     internal static FocusedWindowType GetFocusedWindowType()
     {
+        if (InteropHostRegistry.IsForegroundWindowHost())
+            return FocusedWindowType.Invalid;
+
         try
         {
             if (App.IsArm64)
@@ -99,6 +103,9 @@ internal static class QuickLook
 
     internal static string GetCurrentSelection()
     {
+        if (InteropHostRegistry.IsForegroundWindowHost())
+            return string.Empty;
+
         StringBuilder sb = new(MaxPath);
         // communicate with COM in a separate STA thread
         var thread = new Thread(() =>
