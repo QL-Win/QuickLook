@@ -293,6 +293,7 @@ public partial class App : Application
         TrayIconManager.GetInstance().Dispose();
         KeystrokeDispatcher.GetInstance().Dispose();
         ViewWindowManager.GetInstance().Dispose();
+        ShellItemHelper.FlushPendingCleanup();
     }
 
     /// <summary>

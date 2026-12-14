@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -355,8 +355,11 @@ public partial class ViewerWindow
         {
             try
             {
-                // Avoid main thread scheduling lag
-                if (Plugin is null) return;
+                // Avoid main thread scheduling lag. The window may have moved to another path while
+                // this callback was queued, for example when a "Preparing preview…" placeholder has
+                // already been replaced by the materialized preview; never call the new plugin with
+                // the old path.
+                if (Plugin is null || !string.Equals(_path, path, StringComparison.Ordinal)) return;
 
                 Plugin.View(path, ContextObject);
 
