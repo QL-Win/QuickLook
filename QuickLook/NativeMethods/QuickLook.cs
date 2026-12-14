@@ -31,6 +31,7 @@ internal readonly struct VirtualItemInfo
 {
     public const char Separator = '\x1F';
     public const string Prefix = "::QL_VIRTUAL\x1F";
+    public const long MaxMaterializedBytes = 512L * 1024 * 1024;
     private const long MaxFileTimeUtc = 2650467743999999999L; // DateTime.MaxValue.ToFileTimeUtc()
 
     public string DisplayName { get; }
@@ -38,8 +39,28 @@ internal readonly struct VirtualItemInfo
     public DateTime? DateModified { get; }
     public int IconIndex { get; }
     public string ParsingName { get; }
+    public bool IsFolder { get; }
+    public byte[] Pidl { get; }
 
     public string EffectiveName => string.IsNullOrEmpty(DisplayName) ? ParsingName : DisplayName;
+
+    public bool CanMaterialize =>
+        Pidl != null && Pidl.Length >= 2 &&
+        !(FileSize is long size && size > MaxMaterializedBytes) &&
+        (!IsFolder || HasFileExtension(EffectiveName));
+
+    private static bool HasFileExtension(string name)
+    {
+        try
+        {
+            var extension = Path.GetExtension(name);
+            return !string.IsNullOrEmpty(extension) && extension.Length > 1;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
 
     public static bool IsVirtual(string path) => TryParse(path, out _);
 
@@ -49,13 +70,32 @@ internal readonly struct VirtualItemInfo
         if (string.IsNullOrEmpty(path) || !path.StartsWith(Prefix, StringComparison.Ordinal))
             return false;
 
-        var parts = path.Substring(Prefix.Length).Split(new[] { Separator }, 5);
+        // Current: size, filetime, icon, flags, pidl-hex, display, parsing.
+        // Legacy (5 fields) has no flags or PIDL and can only show metadata.
+        var parts = path.Substring(Prefix.Length).Split(new[] { Separator }, 7);
         if (parts.Length < 5)
             return false;
 
         var fileSize = long.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var size) && size >= 0 ? (long?)size : null;
         _ = long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var fileTime);
         var iconIndex = int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var idx) ? idx : -1;
+
+        var isFolder = false;
+        byte[] pidl = null;
+        string displayName;
+        string parsingName;
+        if (parts.Length >= 7)
+        {
+            isFolder = int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var flags) && (flags & 1) != 0;
+            pidl = DecodePidl(parts[4]);
+            displayName = parts[5];
+            parsingName = parts[6];
+        }
+        else
+        {
+            displayName = parts[3];
+            parsingName = parts[4];
+        }
 
         DateTime? dt = null;
         if (fileTime > 0 && fileTime <= MaxFileTimeUtc)
@@ -70,8 +110,35 @@ internal readonly struct VirtualItemInfo
             }
         }
 
-        info = new VirtualItemInfo(parts[3], fileSize, dt, iconIndex, parts[4]);
+        info = new VirtualItemInfo(displayName, fileSize, dt, iconIndex, parsingName, isFolder, pidl);
         return true;
+    }
+
+    private static byte[] DecodePidl(string hex)
+    {
+        if (string.IsNullOrEmpty(hex) || (hex.Length & 1) != 0)
+            return null;
+
+        var bytes = new byte[hex.Length / 2];
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            var high = HexValue(hex[i * 2]);
+            var low = HexValue(hex[i * 2 + 1]);
+            if (high < 0 || low < 0)
+                return null;
+
+            bytes[i] = (byte)((high << 4) | low);
+        }
+
+        return bytes;
+    }
+
+    private static int HexValue(char c)
+    {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        return -1;
     }
 
     public static bool IsSameItem(string left, string right)
@@ -82,13 +149,15 @@ internal readonly struct VirtualItemInfo
         return string.Equals(left, right, StringComparison.Ordinal);
     }
 
-    private VirtualItemInfo(string displayName, long? fileSize, DateTime? dateModified, int iconIndex, string parsingName)
+    private VirtualItemInfo(string displayName, long? fileSize, DateTime? dateModified, int iconIndex, string parsingName, bool isFolder, byte[] pidl)
     {
         DisplayName = displayName;
         FileSize = fileSize;
         DateModified = dateModified;
         IconIndex = iconIndex;
         ParsingName = parsingName;
+        IsFolder = isFolder;
+        Pidl = pidl;
     }
 }
 

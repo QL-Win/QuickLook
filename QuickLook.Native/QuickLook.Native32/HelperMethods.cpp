@@ -44,9 +44,11 @@ namespace
                 if (*p == L'\x1F') *p = L'_';
         }
 
+        // A browsable file (for example a zip) is both a folder and a stream. Only a real
+        // container should stay metadata-only; stream items are copied and previewed.
         SFGAOF attribs = 0;
-        shellItem->GetAttributes(SFGAO_FOLDER, &attribs);
-        bool isFolder = (attribs & SFGAO_FOLDER) != 0;
+        shellItem->GetAttributes(SFGAO_FOLDER | SFGAO_STREAM, &attribs);
+        bool isFolder = (attribs & SFGAO_FOLDER) != 0 && (attribs & SFGAO_STREAM) == 0;
 
         LONGLONG size = -1LL;
         ULONGLONG ft = 0;
@@ -81,10 +83,35 @@ namespace
         SHFILEINFOW sfi = {};
         int iconIndex = (pidlFull && SHGetFileInfoW((PCWSTR)pidlFull, 0, &sfi, sizeof(sfi), SHGFI_PIDL | SHGFI_SYSICONINDEX)) ? sfi.iIcon : -1;
 
-        if (FAILED(StringCchPrintfW(buffer, MAX_PATH_EX, L"::QL_VIRTUAL\x1F%lld\x1F%llu\x1F%d\x1F%s\x1F%s",
-            size, ft, iconIndex, name ? (PCWSTR)name : L"", pszPath)))
+        // Absolute PIDL, hex encoded, so managed code can reopen the item after this buffer is gone.
+        // Keep it bounded: the selection buffer is shared with the parsing name.
+        ATL::CHeapPtr<WCHAR> pidlHex;
+        const UINT pidlBytes = pidlFull ? ILGetSize(pidlFull) : 0;
+        if (pidlBytes > 0 && pidlBytes <= 12000 && pidlHex.Allocate(static_cast<size_t>(pidlBytes) * 2 + 1))
         {
-            buffer[0] = L'\0';
+            static const WCHAR hexDigits[] = L"0123456789ABCDEF";
+            const BYTE* raw = reinterpret_cast<const BYTE*>(pidlFull);
+            for (UINT i = 0; i < pidlBytes; ++i)
+            {
+                pidlHex[i * 2] = hexDigits[raw[i] >> 4];
+                pidlHex[i * 2 + 1] = hexDigits[raw[i] & 0x0F];
+            }
+            pidlHex[pidlBytes * 2] = L'\0';
+        }
+
+        // ::QL_VIRTUAL {size} {filetime} {icon} {flags} {pidl-hex} {display} {parsing}
+        // flags bit 0 = folder. Managed VirtualItemInfo parses the same layout.
+        PCWSTR embeddedPidl = pidlHex ? static_cast<PCWSTR>(pidlHex) : L"";
+        PCWSTR displayName = name ? static_cast<PCWSTR>(name) : L"";
+        unsigned int flags = isFolder ? 1u : 0u;
+        if (FAILED(StringCchPrintfW(buffer, MAX_PATH_EX, L"::QL_VIRTUAL\x1F%lld\x1F%llu\x1F%d\x1F%u\x1F%s\x1F%s\x1F%s",
+            size, ft, iconIndex, flags, embeddedPidl, displayName, pszPath)))
+        {
+            if (FAILED(StringCchPrintfW(buffer, MAX_PATH_EX, L"::QL_VIRTUAL\x1F%lld\x1F%llu\x1F%d\x1F%u\x1F\x1F%s\x1F%s",
+                size, ft, iconIndex, flags, displayName, pszPath)))
+            {
+                buffer[0] = L'\0';
+            }
         }
     }
 }

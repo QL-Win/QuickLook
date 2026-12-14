@@ -22,6 +22,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace QuickLook;
 
@@ -38,8 +40,12 @@ public class ViewWindowManager : IDisposable
     private static ViewWindowManager _instance;
 
     private string _invokedPath = string.Empty;
+    private string _materializedPath;
+    private bool _shellPreviewPending;
     private ViewerWindow _viewerWindow;
     private bool _isReplacingFailedWindow;
+    private int _previewGeneration;
+    private CancellationTokenSource _materializeCts;
 
     internal ViewWindowManager()
     {
@@ -95,7 +101,15 @@ public class ViewWindowManager : IDisposable
     public void ClosePreview()
     {
         if (!_viewerWindow.IsVisible)
+        {
+            if (!_shellPreviewPending)
+                return;
+
+            AbandonShellCopy();
+            _shellPreviewPending = false;
+            StopFocusMonitor();
             return;
+        }
 
         StopFocusMonitor();
         _viewerWindow.Close();
@@ -109,7 +123,8 @@ public class ViewWindowManager : IDisposable
         if (!string.IsNullOrEmpty(options))
             InvokePreviewWithOption(path, options);
         else
-            if (_viewerWindow.IsVisible && (string.IsNullOrEmpty(path) || NativeMethods.VirtualItemInfo.IsSameItem(path, _invokedPath)))
+            if ((_viewerWindow.IsVisible || _shellPreviewPending)
+                && (string.IsNullOrEmpty(path) || NativeMethods.VirtualItemInfo.IsSameItem(path, _invokedPath)))
                 ClosePreview();
             else
                 InvokePreview(path);
@@ -129,6 +144,14 @@ public class ViewWindowManager : IDisposable
     {
         StopFocusMonitor();
 
+        if (!string.IsNullOrEmpty(_materializedPath))
+        {
+            _viewerWindow.DeleteContentOnClose = true;
+            _materializedPath = null;
+        }
+        else
+            AbandonShellCopy();
+
         _viewerWindow.Pinned = true;
 
         InitNewViewerWindow();
@@ -138,7 +161,7 @@ public class ViewWindowManager : IDisposable
 
     public void SwitchPreview(string path = null)
     {
-        if (!_viewerWindow.IsVisible)
+        if (!_viewerWindow.IsVisible && !_shellPreviewPending)
             return;
 
         if (string.IsNullOrEmpty(path))
@@ -190,7 +213,9 @@ public class ViewWindowManager : IDisposable
         if (string.IsNullOrEmpty(path))
             return PreviewResult.NotFound;
 
-        if (!NativeMethods.VirtualItemInfo.IsVirtual(path) && !IsPureClsid(path))
+        var isVirtual = NativeMethods.VirtualItemInfo.TryParse(path, out var virtualItem);
+
+        if (!isVirtual && !IsPureClsid(path))
         {
             var isDirectory = Directory.Exists(path);
             if (!isDirectory && !File.Exists(path))
@@ -200,13 +225,31 @@ public class ViewWindowManager : IDisposable
             if (!isDirectory && !ExtensionFilterHelper.IsExtensionAllowed(path))
                 return PreviewResult.Filtered;
         }
+        else if (isVirtual && !virtualItem.IsFolder && !IsShellNameAllowed(virtualItem.EffectiveName))
+        {
+            return PreviewResult.Filtered;
+        }
 
-        if (_viewerWindow.IsVisible && NativeMethods.VirtualItemInfo.IsSameItem(path, _invokedPath))
+        if ((_viewerWindow.IsVisible || _shellPreviewPending)
+            && NativeMethods.VirtualItemInfo.IsSameItem(path, _invokedPath))
             return PreviewResult.Unchanged;
+
+        var generation = AbandonShellCopy();
 
         _invokedPath = path;
 
         RunFocusMonitor();
+
+        // The image/video plugins need a real file. Copy first and open that plugin once,
+        // instead of showing the info panel and replacing it when the copy finishes.
+        if (isVirtual && virtualItem.CanMaterialize && generation == Volatile.Read(ref _previewGeneration))
+        {
+            _shellPreviewPending = true;
+            StartMaterialize(path, virtualItem, generation);
+            return PreviewResult.Opened;
+        }
+
+        _shellPreviewPending = false;
 
         var matchedPlugin = PluginManager.GetInstance().FindMatch(path);
 
@@ -215,6 +258,124 @@ public class ViewWindowManager : IDisposable
         PreviewInvoked?.Invoke();
 
         return PreviewResult.Opened;
+    }
+
+    private static bool IsShellNameAllowed(string name)
+    {
+        try
+        {
+            return ExtensionFilterHelper.IsExtensionAllowed(name);
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+    }
+
+    private int AbandonShellCopy()
+    {
+        var generation = Interlocked.Increment(ref _previewGeneration);
+        var cts = Volatile.Read(ref _materializeCts);
+        try
+        {
+            cts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        return generation;
+    }
+
+    private void ReleaseMaterializedFile()
+    {
+        var path = _materializedPath;
+        _materializedPath = null;
+        ShellItemMaterializer.DeleteTree(path);
+    }
+
+    private void StartMaterialize(string identity, NativeMethods.VirtualItemInfo info, int generation)
+    {
+        var cts = new CancellationTokenSource();
+        var previous = Interlocked.Exchange(ref _materializeCts, cts);
+        try
+        {
+            previous?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        var window = _viewerWindow;
+        var thread = new Thread(() =>
+        {
+            string materialized = null;
+            var oleInitialized = false;
+            try
+            {
+                // Shell copy/stream calls need OLE, not only the CoInitialize done for an STA thread.
+                oleInitialized = OleInitialize(IntPtr.Zero) == 0;
+                materialized = ShellItemMaterializer.TryMaterialize(info, cts.Token);
+                try
+                {
+                    window.Dispatcher.BeginInvoke(new Action(() =>
+                        ApplyMaterializedPreview(window, identity, materialized, generation)));
+                }
+                catch (InvalidOperationException)
+                {
+                    ShellItemMaterializer.DeleteTree(materialized);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+                ShellItemMaterializer.DeleteTree(materialized);
+                try
+                {
+                    window.Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (generation == Volatile.Read(ref _previewGeneration) && window == _viewerWindow)
+                            window.ContextObject.IsBusy = false;
+                    }));
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            }
+            finally
+            {
+                if (oleInitialized)
+                    OleUninitialize();
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "QuickLook.ShellItem",
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+    }
+
+    private void ApplyMaterializedPreview(ViewerWindow window, string identity, string materialized, int generation)
+    {
+        _shellPreviewPending = false;
+
+        if (generation != Volatile.Read(ref _previewGeneration) || window != _viewerWindow)
+        {
+            ShellItemMaterializer.DeleteTree(materialized);
+            return;
+        }
+
+        if (string.IsNullOrEmpty(materialized) || !File.Exists(materialized))
+        {
+            BeginShowNewWindow(identity, PluginManager.GetInstance().FindMatch(identity));
+            PreviewInvoked?.Invoke();
+            return;
+        }
+
+        var plugin = PluginManager.GetInstance().FindMatch(materialized);
+        BeginShowNewWindow(identity, plugin, materialized);
+        PreviewInvoked?.Invoke();
     }
 
     public void InvokePluginPreview(string plugin, string path = null)
@@ -258,11 +419,24 @@ public class ViewWindowManager : IDisposable
         _viewerWindow.ToggleFullscreen();
     }
 
-    private void BeginShowNewWindow(string path, IViewer matchedPlugin)
+    private void BeginShowNewWindow(string path, IViewer matchedPlugin, string contentPath = null)
     {
+        var previous = _materializedPath;
+        var keepPrevious = !string.IsNullOrEmpty(contentPath)
+            && string.Equals(contentPath, previous, StringComparison.OrdinalIgnoreCase);
+
         _viewerWindow.UnloadPlugin();
 
-        _viewerWindow.BeginShow(matchedPlugin, path, CurrentPluginFailed);
+        if (!keepPrevious)
+        {
+            _materializedPath = null;
+            ShellItemMaterializer.DeleteTree(previous);
+        }
+
+        if (!string.IsNullOrEmpty(contentPath))
+            _materializedPath = contentPath;
+
+        _viewerWindow.BeginShow(matchedPlugin, path, CurrentPluginFailed, contentPath);
     }
 
     private void CurrentPluginFailed(string path, ExceptionDispatchInfo e)
@@ -310,6 +484,9 @@ public class ViewWindowManager : IDisposable
             // which sets Pinned=true AND replaces _viewerWindow with a new instance.
             if (w.Pinned && _viewerWindow != w)
                 return;
+
+            AbandonShellCopy();
+            ReleaseMaterializedFile();
             StopFocusMonitor();
             InitNewViewerWindow();
             if (!_isReplacingFailedWindow)
@@ -332,11 +509,23 @@ public class ViewWindowManager : IDisposable
          && _viewerWindow.IsVisible
          && _viewerWindow.Plugin is { } plugin
          && !string.IsNullOrEmpty(_invokedPath))
-            BeginShowNewWindow(_invokedPath, plugin);
+        {
+            var content = _materializedPath;
+            if (!string.IsNullOrEmpty(content) && !File.Exists(content))
+                content = null;
+
+            BeginShowNewWindow(_invokedPath, plugin, content);
+        }
     }
 
     public static ViewWindowManager GetInstance()
     {
         return _instance ??= new ViewWindowManager();
     }
+
+    [DllImport("ole32.dll")]
+    private static extern int OleInitialize(IntPtr reserved);
+
+    [DllImport("ole32.dll")]
+    private static extern void OleUninitialize();
 }

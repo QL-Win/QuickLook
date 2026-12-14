@@ -268,12 +268,15 @@ public partial class ViewerWindow
         Plugin = null;
 
         _path = string.Empty;
+        _contentPath = string.Empty;
     }
 
     internal void BeginShow(IViewer matchedPlugin, string path,
-        Action<string, ExceptionDispatchInfo> exceptionHandler)
+        Action<string, ExceptionDispatchInfo> exceptionHandler, string contentPath = null)
     {
         _path = path;
+        _contentPath = contentPath ?? string.Empty;
+        var viewPath = _contentPath.Length == 0 ? path : _contentPath;
         Plugin = matchedPlugin;
 
         ContextObject.Reset();
@@ -284,7 +287,7 @@ public partial class ViewerWindow
         // Get window size before showing it
         try
         {
-            Plugin.Prepare(path, ContextObject);
+            Plugin.Prepare(viewPath, ContextObject);
         }
         catch (Exception e)
         {
@@ -337,7 +340,7 @@ public partial class ViewerWindow
                 Show();
         }
 
-        if (_autoReload && File.Exists(path))
+        if (_autoReload && _contentPath.Length == 0 && File.Exists(path))
         {
             _autoReloadWatcher?.Dispose();
             _autoReloadWatcher = new FileSystemWatcher(Path.GetDirectoryName(path), Path.GetFileName(path))
@@ -351,18 +354,19 @@ public partial class ViewerWindow
         }
 
         // Load plugin, do not block UI
+        var shownPlugin = matchedPlugin;
         Dispatcher.BeginInvoke(() =>
         {
             try
             {
-                // Avoid main thread scheduling lag
-                if (Plugin is null) return;
+                // A newer preview may have replaced this plugin while Show() pumped messages
+                if (!ReferenceEquals(Plugin, shownPlugin)) return;
 
-                Plugin.View(path, ContextObject);
+                shownPlugin.View(viewPath, ContextObject);
 
                 // Initial the more menu
                 ClearMoreMenuUnpin();
-                if (NativeMethods.VirtualItemInfo.IsVirtual(_path)) return;
+                if (NativeMethods.VirtualItemInfo.IsVirtual(_path) && string.IsNullOrEmpty(_contentPath)) return;
                 foreach (var plugin in
                     PluginManager.GetInstance().LoadedPlugins
                         .GroupBy(x => x.ToString()).Select(g => g.First()) // DistinctBy plugin name
@@ -480,9 +484,10 @@ public partial class ViewerWindow
     private void SetOpenWithButtonAndPath()
     {
         var isVirtual = NativeMethods.VirtualItemInfo.IsVirtual(_path);
+        var hasLocalContent = isVirtual && !string.IsNullOrEmpty(_contentPath);
 
         buttonReload.Visibility = !isVirtual && SettingHelper.Get("ShowReload", false) ? Visibility.Visible : Visibility.Collapsed;
-        buttonMore.Visibility = !isVirtual ? Visibility.Visible : Visibility.Collapsed;
+        buttonMore.Visibility = !isVirtual || hasLocalContent ? Visibility.Visible : Visibility.Collapsed;
         buttonOpen.Visibility = !isVirtual ? Visibility.Visible : Visibility.Collapsed;
         buttonOpenWith.Visibility = !isVirtual ? Visibility.Visible : Visibility.Collapsed;
         buttonShare.Visibility = !isVirtual && ShareHelper.IsShareSupported(_path) ? Visibility.Visible : Visibility.Collapsed;
@@ -518,10 +523,16 @@ public partial class ViewerWindow
 
     protected override void OnClosing(CancelEventArgs e)
     {
+        var materialized = DeleteContentOnClose ? _contentPath : null;
+        DeleteContentOnClose = false;
+
         UnloadPlugin();
         busyDecorator.Dispose();
 
         base.OnClosing(e);
+
+        if (!string.IsNullOrEmpty(materialized))
+            ShellItemMaterializer.DeleteTree(materialized);
 
         ProcessHelper.PerformAggressiveGC();
     }
