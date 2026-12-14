@@ -418,16 +418,12 @@ scoop install quicklook
 <tr>
 <td width="50%">
 
-```
-Step 1️⃣  Install QuickLook
-         ↓
-Step 2️⃣  It runs automatically
-         ↓
-Step 3️⃣  Select any file
-         ↓
-Step 4️⃣  Press SPACE
-         ↓
-Step 5️⃣  🎉 Magic happens!
+```mermaid
+flowchart TB
+    s1["1 · Install QuickLook"] --> s2["2 · It runs automatically"]
+    s2 --> s3["3 · Select any file"]
+    s3 --> s4["4 · Press SPACE"]
+    s4 --> s5["5 · Magic happens"]
 ```
 
 </td>
