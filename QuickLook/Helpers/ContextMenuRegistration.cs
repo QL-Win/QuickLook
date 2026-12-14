@@ -37,9 +37,11 @@ using Windows.Management.Deployment;
 namespace QuickLook.Helpers;
 
 /// <summary>
-/// Registers the Windows 11 top-level File Explorer command.
-/// Portable and Store builds skip registration. QuickLook.config
-/// <ContextMenu>False</ContextMenu> removes it for desktop installs.
+/// Registers the Windows 11 top-level File Explorer command for desktop installs.
+/// QuickLook.config <c>ContextMenu</c> defaults to false (no automatic registration);
+/// set it to true to opt in. Portable builds skip registration.
+/// This setting has no effect on the Microsoft Store build — the Store package
+/// declares the command in its AppxManifest and cannot be toggled here.
 /// </summary>
 internal static class ContextMenuRegistration
 {
@@ -84,7 +86,7 @@ internal static class ContextMenuRegistration
         if (!App.IsWin11 || App.IsUWP || App.IsPortable)
             return;
 
-        var enabled = SettingHelper.Get("ContextMenu", true);
+        var enabled = SettingHelper.Get("ContextMenu", false);
         if (!enabled)
         {
             RemovePackage();
