@@ -116,6 +116,13 @@ Example:
 - Example:
   - `<ShowWindowTransition>False</ShowWindowTransition>` to disable the show animation.
 
+### `<ContextMenu>`
+- Default: `False`
+- Type: `Boolean`
+- Description: Opt in to automatic registration of the Windows 11 File Explorer top-level QuickLook command for **desktop installed** builds. When `True`, QuickLook registers a sparse shell package at startup. When `False` (the default), that package is not registered, and any previous registration is removed on the next start (or via `QuickLook.exe /register-context-menu` after changing the setting). Portable builds (`portable.lock`) skip registration entirely. **This option has no effect on the Microsoft Store build** — the Store package declares the command in its own AppxManifest, so the Store listing cannot be toggled here.
+- Example:
+  - `<ContextMenu>True</ContextMenu>` to enable automatic Explorer context-menu registration.
+
 ### `<DisableAutoUpdateCheck>`
 - Default: `False`
 - Type: `Boolean`
