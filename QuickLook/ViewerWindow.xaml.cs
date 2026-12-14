@@ -45,12 +45,7 @@ public partial class ViewerWindow : Window
     private Size _customWindowSize = Size.Empty;
     private bool _ignoreNextWindowSizeChange;
     private string _path = string.Empty;
-    private string _contentPath = string.Empty;
     private FileSystemWatcher _autoReloadWatcher;
-
-    internal string ContentPath => _contentPath;
-
-    internal bool DeleteContentOnClose { get; set; }
     private readonly bool _autoReload;
 
     internal ViewerWindow()

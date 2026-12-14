@@ -23,6 +23,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -256,6 +257,22 @@ public class ViewWindowManager : IDisposable
             if (_viewerWindow.IsVisible && NativeMethods.VirtualItemInfo.IsSameItem(path, _invokedPath))
                 return PreviewResult.Unchanged;
 
+            // #1995 hands MTP selections over as ::QL_VIRTUAL plus the absolute PIDL. Files are copied
+            // through the preparing panel; folders and oversized items stay on the info panel.
+            if (NativeMethods.VirtualItemInfo.TryParse(path, out var virtualItem)
+                && virtualItem.CanMaterialize
+                && IsDisplayNameAllowed(virtualItem.EffectiveName))
+            {
+                ShowPreparingPreview(path);
+                PreviewInvoked?.Invoke();
+                return PreviewResult.Opened;
+            }
+
+            if (NativeMethods.VirtualItemInfo.TryParse(path, out virtualItem)
+                && !virtualItem.IsFolder
+                && !IsDisplayNameAllowed(virtualItem.EffectiveName))
+                return PreviewResult.Filtered;
+
             ShowPreview(path, path, useDefaultPlugin: false);
             PreviewInvoked?.Invoke();
             return PreviewResult.Opened;
@@ -350,8 +367,11 @@ public class ViewWindowManager : IDisposable
             string tempFile = null;
             var cancelled = false;
 
+            var oleInitialized = false;
             try
             {
+                oleInitialized = OleInitialize(IntPtr.Zero) == 0;
+
                 var hasMetadata = ShellItemHelper.TryGetShellItemMetadata(shellPath,
                     out var displayName, out var isFolder, out var knownSize, out _, out _);
 
@@ -366,13 +386,17 @@ public class ViewWindowManager : IDisposable
                     return;
                 }
 
+                var canReadUnknownSize = NativeMethods.VirtualItemInfo.TryParse(shellPath, out var virtualItem)
+                    && virtualItem.CanMaterialize
+                    && virtualItem.FileSize == null;
+
                 if (!hasMetadata
                  || isFolder
-                 || knownSize < 0
-                 || knownSize > ShellItemHelper.MaxMaterializedSize)
+                 || knownSize > ShellItemHelper.MaxMaterializedSize
+                 || (knownSize < 0 && !canReadUnknownSize))
                 {
-                    // Nothing is copied for a folder, an oversized item or an item without a known size:
-                    // the info panel shows the shell metadata (name, date, type, computed folder size) instead.
+                    // Nothing is copied for a folder, an oversized item, or an item whose size is unknown
+                    // and that has no PIDL stream to cap the read. The info panel shows the shell metadata.
                     PostCompletion(session, shellPath, null);
                     return;
                 }
@@ -389,6 +413,9 @@ public class ViewWindowManager : IDisposable
                 // Read the token before disposing its source, then release it.
                 cancelled = token.IsCancellationRequested;
                 session.Cancellation.Dispose();
+
+                if (oleInitialized)
+                    OleUninitialize();
             }
 
             if (cancelled)
@@ -815,4 +842,22 @@ public class ViewWindowManager : IDisposable
     {
         return _instance ??= new ViewWindowManager();
     }
+
+    private static bool IsDisplayNameAllowed(string name)
+    {
+        try
+        {
+            return ExtensionFilterHelper.IsExtensionAllowed(name);
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+    }
+
+    [DllImport("ole32.dll")]
+    private static extern int OleInitialize(IntPtr reserved);
+
+    [DllImport("ole32.dll")]
+    private static extern void OleUninitialize();
 }

@@ -101,6 +101,49 @@ public partial class InfoPanel : UserControl
                     System.Diagnostics.Debug.WriteLine(e);
                 }
             });
+
+            if (vInfo.IsFolder && !string.IsNullOrEmpty(vInfo.ParsingName))
+            {
+                var parsingName = vInfo.ParsingName;
+                totalSize.Text = TranslationHelper.Get("InfoPanel_CalculatingSize", failsafe: "Calculating size…");
+                Stop = false;
+                _ = Task.Run(() =>
+                {
+                    try
+                    {
+                        if (ShellItemHelper.TryGetShellFolderSize(parsingName, () => Stop,
+                                out var folderSize, out var folderFiles, out var folderDirs,
+                                (sizeSoFar, filesSoFar, _) =>
+                                {
+                                    if (!Stop)
+                                    {
+                                        RunOnUiThread(() =>
+                                        {
+                                            totalSize.Text =
+                                                $"{TranslationHelper.Get("InfoPanel_CalculatingSize", failsafe: "Calculating size…")} " +
+                                                $"{sizeSoFar.ToPrettySize(1)} ({filesSoFar} files so far)";
+                                        });
+                                    }
+                                })
+                            && !Stop)
+                        {
+                            RunOnUiThread(() => { totalSize.Text = FormatFolderSizeText(folderSize, folderDirs, folderFiles); });
+                        }
+                        else if (!Stop && vInfo.FileSize == null)
+                        {
+                            RunOnUiThread(() =>
+                            {
+                                totalSize.Text = TranslationHelper.Get("InfoPanel_SizeUnavailable", failsafe: "Size unavailable");
+                            });
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        WriteLog(e);
+                    }
+                });
+            }
+
             return;
         }
 
@@ -188,6 +231,10 @@ public partial class InfoPanel : UserControl
     {
         if (string.IsNullOrEmpty(path))
             return UnknownValue;
+
+        if (NativeMethods.VirtualItemInfo.TryParse(path, out var virtualItem)
+            && !string.IsNullOrEmpty(virtualItem.EffectiveName))
+            return virtualItem.EffectiveName;
 
         if (ShellItemHelper.TryGetCachedShellDisplayName(path, out var cached))
             return cached;

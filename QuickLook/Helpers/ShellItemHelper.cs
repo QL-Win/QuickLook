@@ -130,6 +130,28 @@ public static class ShellItemHelper
     {
         try
         {
+            if (QuickLook.NativeMethods.VirtualItemInfo.TryParse(path, out var virtualItem)
+                && virtualItem.Pidl != null
+                && virtualItem.Pidl.Length >= 2)
+            {
+                if (cancellationToken.IsCancellationRequested)
+                    return null;
+
+                if (virtualItem.FileSize is long declaredSize && declaredSize > MaxMaterializedSize)
+                    return null;
+
+                var fromPidl = TryMaterializeFromPidl(virtualItem, cancellationToken, progress, out var stop);
+                if (!string.IsNullOrEmpty(fromPidl))
+                    return fromPidl;
+
+                // An unknown size must not fall through to Folder.CopyHere. A known size may.
+                if (stop || cancellationToken.IsCancellationRequested || virtualItem.FileSize == null)
+                    return null;
+
+                if (!string.IsNullOrEmpty(virtualItem.ParsingName))
+                    path = virtualItem.ParsingName;
+            }
+
             if (!IsShellOnly(path) || IsExactClsidPath(path))
                 return null;
 
@@ -381,6 +403,12 @@ public static class ShellItemHelper
 
         if (TryGetCachedMetadata(path, out name, out isFolder, out size, out modified, out typeText))
             return true;
+
+        if (TryGetVirtualItemMetadata(path, out name, out isFolder, out size, out modified, out typeText))
+        {
+            CacheMetadata(path, name, isFolder, size, modified, typeText);
+            return true;
+        }
 
         dynamic item;
         dynamic parentFolder;
@@ -1472,6 +1500,312 @@ public static class ShellItemHelper
         }
     }
 
+    private static bool TryGetVirtualItemMetadata(string path,
+        out string name, out bool isFolder, out long size, out DateTime? modified, out string typeText)
+    {
+        name = null;
+        isFolder = false;
+        size = -1;
+        modified = null;
+        typeText = null;
+
+        if (!QuickLook.NativeMethods.VirtualItemInfo.TryParse(path, out var info))
+            return false;
+
+        name = info.EffectiveName;
+        isFolder = info.IsFolder;
+        size = info.FileSize ?? -1;
+        modified = info.DateModified;
+        return !string.IsNullOrEmpty(name);
+    }
+
+    /// <summary>
+    ///     Copies an item from the absolute PIDL captured at selection time. Reads an IStream when the
+    ///     shell item exposes one, and uses IFileOperation only when the byte size is already known.
+    /// </summary>
+    private static string TryMaterializeFromPidl(QuickLook.NativeMethods.VirtualItemInfo info,
+        CancellationToken cancellationToken, Action<long, long> progress, out bool stop)
+    {
+        stop = false;
+        IShellItem item = null;
+        var pidl = IntPtr.Zero;
+        var tempDirectory = null as string;
+
+        try
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                stop = true;
+                return null;
+            }
+
+            pidl = Marshal.AllocCoTaskMem(info.Pidl.Length);
+            Marshal.Copy(info.Pidl, 0, pidl, info.Pidl.Length);
+
+            var iid = new Guid(IID_IShellItem);
+            var hr = SHCreateItemFromIDList(pidl, ref iid, out item);
+            if (hr < 0 || item == null)
+                return null;
+
+            hr = item.GetAttributes(SfgaoFolder | SfgaoStream, out var attributes);
+            var folderWithoutStream = hr >= 0
+                && (attributes & SfgaoFolder) != 0
+                && (attributes & SfgaoStream) == 0;
+            if (folderWithoutStream && info.IsFolder)
+            {
+                stop = true;
+                return null;
+            }
+
+            CleanupStaleTempFilesOnce();
+            var safeName = MakeSafeFileName(info.EffectiveName);
+            if (string.IsNullOrEmpty(safeName))
+                safeName = "shellitem";
+
+            Directory.CreateDirectory(TempRoot);
+            tempDirectory = Path.Combine(TempRoot, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDirectory);
+            var destinationFile = Path.Combine(tempDirectory, safeName);
+            var expected = info.FileSize ?? -1L;
+
+            var stream = CopyPidlStream(item, destinationFile, expected, info.DateModified, cancellationToken, progress);
+            if (stream == PidlCopyResult.Copied)
+                return AcceptTempFile(tempDirectory, destinationFile);
+
+            if (stream == PidlCopyResult.Stop)
+            {
+                stop = true;
+                ScheduleTempDirectoryCleanup(tempDirectory);
+                return null;
+            }
+
+            TryDeleteFileIfExists(destinationFile);
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                stop = true;
+                ScheduleTempDirectoryCleanup(tempDirectory);
+                return null;
+            }
+
+            // IFileOperation cannot cap an unknown length while it runs.
+            if (expected < 0 || expected > MaxMaterializedSize)
+            {
+                ScheduleTempDirectoryCleanup(tempDirectory);
+                return null;
+            }
+
+            if (!CopyShellItemObject(item, tempDirectory, safeName) || cancellationToken.IsCancellationRequested)
+            {
+                ScheduleTempDirectoryCleanup(tempDirectory);
+                return null;
+            }
+
+            if (!File.Exists(destinationFile))
+            {
+                var files = Directory.GetFiles(tempDirectory);
+                if (files.Length != 1)
+                {
+                    ScheduleTempDirectoryCleanup(tempDirectory);
+                    return null;
+                }
+
+                destinationFile = files[0];
+            }
+
+            var length = new FileInfo(destinationFile).Length;
+            if (length > MaxMaterializedSize || (expected > 0 && length != expected) || (expected == 0 && length != 0))
+            {
+                ScheduleTempDirectoryCleanup(tempDirectory);
+                return null;
+            }
+
+            return AcceptTempFile(tempDirectory, destinationFile);
+        }
+        catch (Exception)
+        {
+            if (!string.IsNullOrEmpty(tempDirectory))
+                ScheduleTempDirectoryCleanup(tempDirectory);
+            return null;
+        }
+        finally
+        {
+            ReleaseComObject(item);
+            if (pidl != IntPtr.Zero)
+                Marshal.FreeCoTaskMem(pidl);
+        }
+    }
+
+    private enum PidlCopyResult
+    {
+        Copied,
+        Failed,
+        Stop
+    }
+
+    private static PidlCopyResult CopyPidlStream(IShellItem item, string destination, long expected,
+        DateTime? modified, CancellationToken cancellationToken, Action<long, long> progress)
+    {
+        var bhid = BhidStream;
+        var iidStream = IidStream;
+        var hr = item.BindToHandler(IntPtr.Zero, ref bhid, ref iidStream, out var streamPointer);
+        if (hr < 0 || streamPointer == IntPtr.Zero)
+        {
+            if (streamPointer != IntPtr.Zero)
+                Marshal.Release(streamPointer);
+            return PidlCopyResult.Failed;
+        }
+
+        ISequentialReadStream stream = null;
+        try
+        {
+            stream = (ISequentialReadStream)Marshal.GetObjectForIUnknown(streamPointer);
+            Marshal.Release(streamPointer);
+            streamPointer = IntPtr.Zero;
+
+            var position = Marshal.AllocHGlobal(8);
+            try
+            {
+                stream.Seek(0, 0, position);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(position);
+            }
+
+            var buffer = new byte[256 * 1024];
+            var pinned = GCHandle.Alloc(buffer, GCHandleType.Pinned);
+            var readCount = Marshal.AllocHGlobal(4);
+            long total = 0;
+            try
+            {
+                using (var output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.Read))
+                {
+                    while (true)
+                    {
+                        if (cancellationToken.IsCancellationRequested)
+                            return PidlCopyResult.Stop;
+
+                        Marshal.WriteInt32(readCount, 0);
+                        hr = stream.Read(pinned.AddrOfPinnedObject(), buffer.Length, readCount);
+                        if (hr < 0)
+                            return PidlCopyResult.Failed;
+
+                        var read = Marshal.ReadInt32(readCount);
+                        if (read <= 0)
+                            break;
+                        if (read > buffer.Length)
+                            return PidlCopyResult.Failed;
+
+                        output.Write(buffer, 0, read);
+                        total += read;
+                        progress?.Invoke(total, expected > 0 ? expected : 0);
+
+                        if (total > MaxMaterializedSize)
+                            return PidlCopyResult.Stop;
+                    }
+                }
+            }
+            finally
+            {
+                if (pinned.IsAllocated)
+                    pinned.Free();
+                Marshal.FreeHGlobal(readCount);
+            }
+
+            if (expected > 0 && total != expected)
+                return PidlCopyResult.Failed;
+
+            if (total <= 0 && expected != 0)
+                return PidlCopyResult.Failed;
+
+            if (modified != null)
+            {
+                try
+                {
+                    File.SetLastWriteTime(destination, modified.Value);
+                }
+                catch (Exception)
+                {
+                    // The preview does not depend on the timestamp.
+                }
+            }
+
+            return PidlCopyResult.Copied;
+        }
+        finally
+        {
+            if (streamPointer != IntPtr.Zero)
+                Marshal.Release(streamPointer);
+            ReleaseComObject(stream);
+        }
+    }
+
+    private static bool CopyShellItemObject(IShellItem sourceItem, string destinationFolder, string copyName)
+    {
+        IShellItem destinationItem = null;
+        IFileOperation fileOperation = null;
+
+        try
+        {
+            if (!TryCreateShellItem(destinationFolder, out destinationItem))
+                return false;
+
+            if (!TryCreateFileOperation(out fileOperation))
+                return false;
+
+            const uint flags = FOF_SILENT | FOF_NOCONFIRMATION | FOF_NOCONFIRMMKDIR | FOF_NOERRORUI;
+            if (fileOperation.SetOperationFlags(flags) != 0)
+                return false;
+
+            fileOperation.SetOwnerWindow(IntPtr.Zero);
+            if (fileOperation.CopyItem(sourceItem, destinationItem, copyName, IntPtr.Zero) != 0)
+                return false;
+
+            if (fileOperation.PerformOperations() != 0)
+                return false;
+
+            fileOperation.GetAnyOperationsAborted(out var aborted);
+            return aborted == 0;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+        finally
+        {
+            ReleaseComObject(fileOperation);
+            ReleaseComObject(destinationItem);
+        }
+    }
+
+    private static string AcceptTempFile(string tempDirectory, string destinationFile)
+    {
+        if (!File.Exists(destinationFile))
+        {
+            ScheduleTempDirectoryCleanup(tempDirectory);
+            return null;
+        }
+
+        lock (SyncRoot)
+            ActiveTempFiles.Add(destinationFile);
+
+        return destinationFile;
+    }
+
+    private static void TryDeleteFileIfExists(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (Exception)
+        {
+            // ignored
+        }
+    }
+
     private static bool CopyShellItem(string sourcePath, string destinationFolder, string copyName)
     {
         IShellItem sourceItem = null;
@@ -1732,6 +2066,12 @@ public static class ShellItemHelper
         }
     }
 
+    private const uint SfgaoStream = 0x00400000;
+    private const uint SfgaoFolder = 0x20000000;
+
+    private static readonly Guid BhidStream = new Guid("1CEBB3AB-7C10-499A-A417-92CA16C4CB83");
+    private static readonly Guid IidStream = new Guid("0000000C-0000-0000-C000-000000000046");
+
     private const string CLSID_FileOperation = "3AD05575-8857-4850-9277-11B85BDB8E09";
     private const string IID_IFileOperation = "947AAB5F-0A5C-4C13-B4D6-4BF7836FC9F8";
     private const string IID_IShellItem = "43826D1E-E718-42EE-BC55-A1E261C37BFE";
@@ -1742,6 +2082,12 @@ public static class ShellItemHelper
     private const uint FOF_NOCONFIRMATION = 0x0010;
     private const uint FOF_NOCONFIRMMKDIR = 0x0200;
     private const uint FOF_NOERRORUI = 0x0400;
+
+    [DllImport("shell32.dll", PreserveSig = true)]
+    private static extern int SHCreateItemFromIDList(
+        IntPtr pidl,
+        ref Guid riid,
+        [MarshalAs(UnmanagedType.Interface)] out IShellItem shellItem);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern int SHCreateItemFromParsingName(
@@ -1777,6 +2123,21 @@ public static class ShellItemHelper
 
         [PreserveSig]
         int Compare(IntPtr psi, uint hint, out int piOrder);
+    }
+
+    [ComImport]
+    [Guid("0000000c-0000-0000-C000-000000000046")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ISequentialReadStream
+    {
+        [PreserveSig]
+        int Read(IntPtr buffer, int count, IntPtr bytesRead);
+
+        [PreserveSig]
+        int Write(IntPtr buffer, int count, IntPtr bytesWritten);
+
+        [PreserveSig]
+        int Seek(long offset, int origin, IntPtr newPosition);
     }
 
     [ComImport]
