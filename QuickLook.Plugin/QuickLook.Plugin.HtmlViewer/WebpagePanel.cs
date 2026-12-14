@@ -187,17 +187,58 @@ public class WebpagePanel : UserControl
 
     protected virtual void WebView_NavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
     {
+        if (_webView == null)
+            return;
+
         _webView.DefaultBackgroundColor = Color.White; // Reset to white after page load to match expected default behavior
     }
 
     protected virtual void WebView_CoreWebView2InitializationCompleted(object sender, CoreWebView2InitializationCompletedEventArgs e)
     {
-        if (e.IsSuccess)
+        if (!e.IsSuccess)
         {
-            ApplyPreferredColorScheme();
-            _webView.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
-            _webView.CoreWebView2.WebResourceRequested += WebView_WebResourceRequested;
+            // Controller creation failed, but the control's window procedure is already
+            // subclassed. The next message marshals a null COM interface and kills the
+            // process (80131506). Dispose and detach it before returning to the pump.
+            var webView = _webView;
+            if (webView is null)
+                return;
+
+            _webView = null;
+
+            webView?.NavigationStarting -= Webview_NavigationStarting;
+            webView?.NavigationCompleted -= WebView_NavigationCompleted;
+            webView?.CoreWebView2InitializationCompleted -= WebView_CoreWebView2InitializationCompleted;
+
+            try
+            {
+                webView.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+
+            Content = CreateDownloadButton();
+
+            try
+            {
+                ProcessHelper.WriteLog($"WebView2 initialization failed: {e.InitializationException}");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+
+            return;
         }
+
+        if (_webView?.CoreWebView2 == null)
+            return;
+
+        ApplyPreferredColorScheme();
+        _webView.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+        _webView.CoreWebView2.WebResourceRequested += WebView_WebResourceRequested;
     }
 
     /// <summary>
@@ -279,8 +320,13 @@ public class WebpagePanel : UserControl
 
     public void Dispose()
     {
-        _webView?.Dispose();
+        var webView = _webView;
         _webView = null;
+
+        webView?.NavigationStarting -= Webview_NavigationStarting;
+        webView?.NavigationCompleted -= WebView_NavigationCompleted;
+        webView?.CoreWebView2InitializationCompleted -= WebView_CoreWebView2InitializationCompleted;
+        webView?.Dispose();
     }
 
     private object CreateDownloadButton()
