@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -15,6 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using QuickLook.Common.ExtensionMethods;
 using QuickLook.Common.Helpers;
 using QuickLook.Common.Plugin;
 using QuickLook.Helpers;
@@ -22,8 +23,9 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.ExceptionServices;
-using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
 
 namespace QuickLook;
 
@@ -37,15 +39,46 @@ public enum PreviewResult
 
 public class ViewWindowManager : IDisposable
 {
+    private sealed class PendingPreparation
+    {
+        private int _cancelled;
+
+        public PendingPreparation(ViewerWindow window, PreparingPreview preview)
+        {
+            Window = window;
+            Preview = preview;
+            Cancellation = new CancellationTokenSource();
+        }
+
+        public ViewerWindow Window { get; }
+        public PreparingPreview Preview { get; }
+        public CancellationTokenSource Cancellation { get; }
+        public bool IsCancelled => Volatile.Read(ref _cancelled) != 0;
+
+        public void Cancel()
+        {
+            if (Interlocked.Exchange(ref _cancelled, 1) != 0)
+                return;
+
+            try
+            {
+                Cancellation.Cancel();
+            }
+            catch (Exception)
+            {
+                // ignored
+            }
+        }
+    }
+
     private static ViewWindowManager _instance;
 
     private string _invokedPath = string.Empty;
-    private string _materializedPath;
-    private bool _shellPreviewPending;
+    private string _previewPath = string.Empty;
+    private string _materializedTempFile;
+    private PendingPreparation _pendingPreparation;
     private ViewerWindow _viewerWindow;
     private bool _isReplacingFailedWindow;
-    private int _previewGeneration;
-    private CancellationTokenSource _materializeCts;
 
     internal ViewWindowManager()
     {
@@ -73,6 +106,8 @@ public class ViewWindowManager : IDisposable
 
     public void Dispose()
     {
+        CancelPendingMaterialization();
+        ReleasePreviousMaterializedFile();
         StopFocusMonitor();
     }
 
@@ -101,15 +136,7 @@ public class ViewWindowManager : IDisposable
     public void ClosePreview()
     {
         if (!_viewerWindow.IsVisible)
-        {
-            if (!_shellPreviewPending)
-                return;
-
-            AbandonShellCopy();
-            _shellPreviewPending = false;
-            StopFocusMonitor();
             return;
-        }
 
         StopFocusMonitor();
         _viewerWindow.Close();
@@ -123,8 +150,7 @@ public class ViewWindowManager : IDisposable
         if (!string.IsNullOrEmpty(options))
             InvokePreviewWithOption(path, options);
         else
-            if ((_viewerWindow.IsVisible || _shellPreviewPending)
-                && (string.IsNullOrEmpty(path) || NativeMethods.VirtualItemInfo.IsSameItem(path, _invokedPath)))
+            if (_viewerWindow.IsVisible && (string.IsNullOrEmpty(path) || NativeMethods.VirtualItemInfo.IsSameItem(path, _invokedPath)))
                 ClosePreview();
             else
                 InvokePreview(path);
@@ -144,15 +170,27 @@ public class ViewWindowManager : IDisposable
     {
         StopFocusMonitor();
 
-        if (!string.IsNullOrEmpty(_materializedPath))
-        {
-            _viewerWindow.DeleteContentOnClose = true;
-            _materializedPath = null;
-        }
-        else
-            AbandonShellCopy();
+        var window = _viewerWindow;
+        window.Pinned = true;
 
-        _viewerWindow.Pinned = true;
+        // Transfer the pending preparation and any materialized copy to the pinned window: it is now
+        // detached from the manager, so a later preview in the new managed window must not cancel the
+        // preparation or schedule deletion of the file the pinned window is still showing.
+        var session = _pendingPreparation;
+
+        if (session != null && session.Window == window)
+        {
+            _pendingPreparation = null;
+            window.Closed += (sender, e) => session.Cancel();
+        }
+
+        var pinnedTempFile = _materializedTempFile;
+
+        if (!string.IsNullOrEmpty(pinnedTempFile))
+        {
+            _materializedTempFile = null;
+            window.Closed += (sender, e) => ScheduleTempFileCleanup(pinnedTempFile);
+        }
 
         InitNewViewerWindow();
 
@@ -161,7 +199,7 @@ public class ViewWindowManager : IDisposable
 
     public void SwitchPreview(string path = null)
     {
-        if (!_viewerWindow.IsVisible && !_shellPreviewPending)
+        if (!_viewerWindow.IsVisible)
             return;
 
         if (string.IsNullOrEmpty(path))
@@ -213,175 +251,374 @@ public class ViewWindowManager : IDisposable
         if (string.IsNullOrEmpty(path))
             return PreviewResult.NotFound;
 
-        var isVirtual = NativeMethods.VirtualItemInfo.TryParse(path, out var virtualItem);
-
-        if (!isVirtual && !IsPureClsid(path))
+        if (NativeMethods.VirtualItemInfo.IsVirtual(path))
         {
-            var isDirectory = Directory.Exists(path);
-            if (!isDirectory && !File.Exists(path))
-                return PreviewResult.NotFound;
+            if (_viewerWindow.IsVisible && NativeMethods.VirtualItemInfo.IsSameItem(path, _invokedPath))
+                return PreviewResult.Unchanged;
 
-            // Check extension filtering before proceeding (skip for directories)
-            if (!isDirectory && !ExtensionFilterHelper.IsExtensionAllowed(path))
-                return PreviewResult.Filtered;
-        }
-        else if (isVirtual && !virtualItem.IsFolder && !IsShellNameAllowed(virtualItem.EffectiveName))
-        {
-            return PreviewResult.Filtered;
-        }
-
-        if ((_viewerWindow.IsVisible || _shellPreviewPending)
-            && NativeMethods.VirtualItemInfo.IsSameItem(path, _invokedPath))
-            return PreviewResult.Unchanged;
-
-        var generation = AbandonShellCopy();
-
-        _invokedPath = path;
-
-        RunFocusMonitor();
-
-        // The image/video plugins need a real file. Copy first and open that plugin once,
-        // instead of showing the info panel and replacing it when the copy finishes.
-        if (isVirtual && virtualItem.CanMaterialize && generation == Volatile.Read(ref _previewGeneration))
-        {
-            _shellPreviewPending = true;
-            StartMaterialize(path, virtualItem, generation);
+            ShowPreview(path, path, useDefaultPlugin: false);
+            PreviewInvoked?.Invoke();
             return PreviewResult.Opened;
         }
 
-        _shellPreviewPending = false;
+        var isDirectory = Directory.Exists(path);
 
-        var matchedPlugin = PluginManager.GetInstance().FindMatch(path);
+        if (!isDirectory && !File.Exists(path))
+        {
+            if (IsPureClsid(path))
+            {
+                // Recycle Bin / This PC / ... are handled by CLSIDViewer.
+                if (_viewerWindow.IsVisible && NativeMethods.VirtualItemInfo.IsSameItem(path, _invokedPath))
+                    return PreviewResult.Unchanged;
 
-        BeginShowNewWindow(path, matchedPlugin);
+                ShowPreview(path, path, useDefaultPlugin: false);
+                PreviewInvoked?.Invoke();
+                return PreviewResult.Opened;
+            }
 
+            if (_viewerWindow.IsVisible && NativeMethods.VirtualItemInfo.IsSameItem(path, _invokedPath))
+                return PreviewResult.Unchanged;
+
+            // A shell parsing name (MTP phone, zip folder, ...) or another non-Win32 path: show the
+            // placeholder immediately and let the background worker resolve the item. The UI dispatcher
+            // never walks the shell namespace. Unresolvable plain paths are dropped by the worker.
+            ShowPreparingPreview(path);
+            PreviewInvoked?.Invoke();
+            return PreviewResult.Opened;
+        }
+
+        if (!isDirectory && !ExtensionFilterHelper.IsExtensionAllowed(path))
+            return PreviewResult.Filtered;
+
+        if (_viewerWindow.IsVisible && NativeMethods.VirtualItemInfo.IsSameItem(path, _invokedPath))
+            return PreviewResult.Unchanged;
+
+        ShowPreview(path, path, useDefaultPlugin: false);
         PreviewInvoked?.Invoke();
-
         return PreviewResult.Opened;
     }
 
-    private static bool IsShellNameAllowed(string name)
+    /// <summary>
+    ///     Shows a preview that needs no shell copy (a local file/folder, an info panel item, ...).
+    /// </summary>
+    private void ShowPreview(string invokedPath, string previewPath, bool useDefaultPlugin)
     {
-        try
-        {
-            return ExtensionFilterHelper.IsExtensionAllowed(name);
-        }
-        catch (ArgumentException)
-        {
-            return true;
-        }
+        CancelPendingMaterialization();
+        ReleasePreviousMaterializedFile();
+
+        _invokedPath = invokedPath;
+        _previewPath = previewPath;
+
+        RunFocusMonitor();
+
+        var matchedPlugin = useDefaultPlugin
+            ? CreateDefaultPluginInstance()
+            : PluginManager.GetInstance().FindMatch(previewPath);
+
+        BeginShowInWindow(_viewerWindow, previewPath, matchedPlugin, invokedPath);
     }
 
-    private int AbandonShellCopy()
+    /// <summary>
+    ///     Shows the info panel immediately and copies the shell item on a background STA worker. The
+    ///     copy result replaces the placeholder only when this request is still active for its window.
+    /// </summary>
+    private void ShowPreparingPreview(string shellPath)
     {
-        var generation = Interlocked.Increment(ref _previewGeneration);
-        var cts = Volatile.Read(ref _materializeCts);
-        try
-        {
-            cts?.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-        }
+        CancelPendingMaterialization();
+        ReleasePreviousMaterializedFile();
 
-        return generation;
+        var preparing = new PreparingPreview();
+
+        _invokedPath = shellPath;
+        _previewPath = shellPath;
+
+        RunFocusMonitor();
+        BeginShowNewWindow(shellPath, preparing);
+
+        var session = new PendingPreparation(_viewerWindow, preparing);
+        _pendingPreparation = session;
+
+        StartMaterialization(shellPath, session);
     }
 
-    private void ReleaseMaterializedFile()
+    private void StartMaterialization(string shellPath, PendingPreparation session)
     {
-        var path = _materializedPath;
-        _materializedPath = null;
-        ShellItemMaterializer.DeleteTree(path);
-    }
+        var token = session.Cancellation.Token;
 
-    private void StartMaterialize(string identity, NativeMethods.VirtualItemInfo info, int generation)
-    {
-        var cts = new CancellationTokenSource();
-        var previous = Interlocked.Exchange(ref _materializeCts, cts);
-        try
+        var worker = new Thread(() =>
         {
-            previous?.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-        }
+            string tempFile = null;
+            var cancelled = false;
 
-        var window = _viewerWindow;
-        var thread = new Thread(() =>
-        {
-            string materialized = null;
-            var oleInitialized = false;
             try
             {
-                // Shell copy/stream calls need OLE, not only the CoInitialize done for an STA thread.
-                oleInitialized = OleInitialize(IntPtr.Zero) == 0;
-                materialized = ShellItemMaterializer.TryMaterialize(info, cts.Token);
-                try
+                var hasMetadata = ShellItemHelper.TryGetShellItemMetadata(shellPath,
+                    out var displayName, out var isFolder, out var knownSize, out _, out _);
+
+                if (hasMetadata && !string.IsNullOrEmpty(displayName))
+                    UpdatePreparingInfo(session, displayName);
+
+                if (!hasMetadata && !shellPath.StartsWith("::", StringComparison.Ordinal))
                 {
-                    window.Dispatcher.BeginInvoke(new Action(() =>
-                        ApplyMaterializedPreview(window, identity, materialized, generation)));
+                    // An unresolvable plain path (neither a file, a folder nor a shell namespace name):
+                    // drop the placeholder instead of opening the info panel for something that does not exist.
+                    PostUnresolvable(session);
+                    return;
                 }
-                catch (InvalidOperationException)
+
+                if (!hasMetadata
+                 || isFolder
+                 || knownSize < 0
+                 || knownSize > ShellItemHelper.MaxMaterializedSize)
                 {
-                    ShellItemMaterializer.DeleteTree(materialized);
+                    // Nothing is copied for a folder, an oversized item or an item without a known size:
+                    // the info panel shows the shell metadata (name, date, type, computed folder size) instead.
+                    PostCompletion(session, shellPath, null);
+                    return;
                 }
+
+                tempFile = ShellItemHelper.TryMaterialize(shellPath, token,
+                    (copied, expected) => ReportCopyProgress(session, copied, expected));
             }
             catch (Exception ex)
             {
                 Debug.WriteLine(ex);
-                ShellItemMaterializer.DeleteTree(materialized);
-                try
-                {
-                    window.Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        if (generation == Volatile.Read(ref _previewGeneration) && window == _viewerWindow)
-                            window.ContextObject.IsBusy = false;
-                    }));
-                }
-                catch (InvalidOperationException)
-                {
-                }
             }
             finally
             {
-                if (oleInitialized)
-                    OleUninitialize();
+                // Read the token before disposing its source, then release it.
+                cancelled = token.IsCancellationRequested;
+                session.Cancellation.Dispose();
             }
+
+            if (cancelled)
+            {
+                // Superseded or cancelled: the partial copy is discarded.
+                if (!string.IsNullOrEmpty(tempFile))
+                    ScheduleTempFileCleanup(tempFile);
+
+                return;
+            }
+
+            PostCompletion(session, shellPath, tempFile);
         })
         {
             IsBackground = true,
-            Name = "QuickLook.ShellItem",
+            Name = "QuickLook shell item copy"
         };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
+
+        // Shell.Application and IFileOperation expect an STA thread.
+        worker.SetApartmentState(ApartmentState.STA);
+        worker.Start();
     }
 
-    private void ApplyMaterializedPreview(ViewerWindow window, string identity, string materialized, int generation)
+    private void CompleteMaterialization(string invokedPath, string tempFile, PendingPreparation session)
     {
-        _shellPreviewPending = false;
+        if (_pendingPreparation == session)
+            _pendingPreparation = null;
 
-        if (generation != Volatile.Read(ref _previewGeneration) || window != _viewerWindow)
+        var ownerWindow = session.Window;
+
+        if (string.IsNullOrEmpty(tempFile) || !File.Exists(tempFile))
         {
-            ShellItemMaterializer.DeleteTree(materialized);
+            // The copy failed (timeout, device disconnected, ...). Never hand a partial file to a plugin:
+            // show the shell metadata instead.
+            CompleteWithDefaultPlugin(invokedPath, ownerWindow);
             return;
         }
 
-        if (string.IsNullOrEmpty(materialized) || !File.Exists(materialized))
+        if (!ExtensionFilterHelper.IsExtensionAllowed(tempFile))
         {
-            BeginShowNewWindow(identity, PluginManager.GetInstance().FindMatch(identity));
-            PreviewInvoked?.Invoke();
+            ShellItemHelper.TryDeleteTempFile(tempFile);
+            CompleteWithDefaultPlugin(invokedPath, ownerWindow);
             return;
         }
 
-        var plugin = PluginManager.GetInstance().FindMatch(materialized);
-        BeginShowNewWindow(identity, plugin, materialized);
-        PreviewInvoked?.Invoke();
+        var matchedPlugin = PluginManager.GetInstance().FindMatch(tempFile);
+
+        if (matchedPlugin is Plugin.InfoPanel.Plugin)
+        {
+            // No plugin can preview this file; the info panel shows the real shell metadata, so the
+            // temporary copy is not needed at all.
+            ShellItemHelper.TryDeleteTempFile(tempFile);
+            CompleteWithDefaultPlugin(invokedPath, ownerWindow);
+            return;
+        }
+
+        if (ownerWindow == _viewerWindow)
+        {
+            ReleasePreviousMaterializedFile();
+
+            _invokedPath = invokedPath;
+            _previewPath = tempFile;
+            _materializedTempFile = tempFile;
+
+            RunFocusMonitor();
+        }
+        else
+        {
+            // The preparation window was pinned (and detached from the manager) while the copy was
+            // running. Keep this temporary copy alive until the detached window closes.
+            var tempFileToDelete = tempFile;
+            ownerWindow.Closed += (sender, e) => ScheduleTempFileCleanup(tempFileToDelete);
+        }
+
+        // The fallback info panel for a failed plugin should show the original shell item instead of the
+        // temporary copy created for it.
+        BeginShowInWindow(ownerWindow, tempFile, matchedPlugin, invokedPath);
+    }
+
+    private void CompleteWithDefaultPlugin(string invokedPath, ViewerWindow ownerWindow)
+    {
+        if (ownerWindow == _viewerWindow)
+        {
+            ShowPreview(invokedPath, invokedPath, useDefaultPlugin: true);
+            return;
+        }
+
+        BeginShowInWindow(ownerWindow, invokedPath, CreateDefaultPluginInstance(), invokedPath);
+    }
+
+    private void ReportCopyProgress(PendingPreparation session, long copiedBytes, long expectedBytes)
+    {
+        if (session.IsCancelled)
+            return;
+
+        var status = expectedBytes > 0
+            ? $"Preparing preview… {copiedBytes.ToPrettySize(2)} of {expectedBytes.ToPrettySize(2)}"
+            : $"Preparing preview… {copiedBytes.ToPrettySize(2)}";
+
+        var dispatcher = Application.Current?.Dispatcher;
+
+        dispatcher?.BeginInvoke(new Action(() =>
+        {
+            if (!session.IsCancelled && session.Window.IsVisible)
+                session.Preview.SetStatus(status);
+        }));
+    }
+
+    /// <summary>
+    ///     Applies the result of the background preparation on the UI thread, but only when this request is
+    ///     still active and the window that owns the preparation is still open.
+    /// </summary>
+    private void PostCompletion(PendingPreparation session, string shellPath, string tempFile)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+
+        if (dispatcher == null)
+            return;
+
+        dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (session.IsCancelled || !session.Window.IsVisible)
+            {
+                // A newer preview replaced the managed placeholder (or the window was closed) while this
+                // copy was running.
+                if (!string.IsNullOrEmpty(tempFile))
+                    ScheduleTempFileCleanup(tempFile);
+
+                return;
+            }
+
+            CompleteMaterialization(shellPath, tempFile, session);
+        }));
+    }
+
+    private void PostUnresolvable(PendingPreparation session)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+
+        dispatcher?.BeginInvoke(new Action(() =>
+        {
+            if (session.IsCancelled || !session.Window.IsVisible)
+                return;
+
+            if (session.Window == _viewerWindow && _pendingPreparation != session)
+                return;
+
+            if (_pendingPreparation == session)
+                _pendingPreparation = null;
+
+            // Drop the placeholder without showing a preview for a path that does not exist.
+            session.Window.Close();
+        }));
+    }
+
+    /// <summary>
+    ///     Updates the placeholder title/name once the background resolution knows the shell display name.
+    /// </summary>
+    private void UpdatePreparingInfo(PendingPreparation session, string displayName)
+    {
+        if (session.IsCancelled)
+            return;
+
+        var dispatcher = Application.Current?.Dispatcher;
+
+        dispatcher?.BeginInvoke(new Action(() =>
+        {
+            if (session.IsCancelled || !session.Window.IsVisible)
+                return;
+
+            session.Preview.SetTitle(displayName);
+            session.Preview.SetDisplayName(displayName);
+        }));
+    }
+
+    /// <summary>
+    ///     Cancels the managed shell item copy that is currently running, if any. A pinned (detached)
+    ///     window owns its own preparation and is only cancelled when that window closes.
+    /// </summary>
+    private void CancelPendingMaterialization()
+    {
+        var session = _pendingPreparation;
+        _pendingPreparation = null;
+
+        session?.Cancel();
+    }
+
+    /// <summary>
+    ///     Drops the temporary copy owned by the managed preview that is being replaced. The previous
+    ///     plugin may still be reading that file asynchronously, so removal is deferred.
+    /// </summary>
+    private void ReleasePreviousMaterializedFile()
+    {
+        var previousTempFile = _materializedTempFile;
+        _materializedTempFile = null;
+
+        if (!string.IsNullOrEmpty(previousTempFile))
+            ScheduleTempFileCleanup(previousTempFile);
+    }
+
+    private static void ScheduleTempFileCleanup(string tempFile)
+    {
+        ShellItemHelper.ScheduleTempFileCleanup(tempFile);
+    }
+
+    /// <summary>
+    ///     Creates a fresh instance of the default plugin for every preview. Reusing the single instance
+    ///     stored in <see cref="PluginManager.DefaultPlugin" /> would let a closing pinned window stop the
+    ///     info panel of a newer preview.
+    /// </summary>
+    private static IViewer CreateDefaultPluginInstance()
+    {
+        var defaultPlugin = PluginManager.GetInstance().DefaultPlugin;
+
+        return defaultPlugin.GetType().CreateInstance<IViewer>();
     }
 
     public void InvokePluginPreview(string plugin, string path = null)
     {
-        if (string.IsNullOrEmpty(path))
-            path = _invokedPath;
+        var hasExplicitPath = !string.IsNullOrEmpty(path);
+
+        if (!hasExplicitPath)
+        {
+            // For a shell item the preview is shown from the materialized temporary copy; prefer it while
+            // it still exists, following the same rule as ReloadPreview.
+            path = _previewPath;
+
+            if (string.IsNullOrEmpty(path) || (!File.Exists(path) && !Directory.Exists(path)))
+                path = _invokedPath;
+        }
 
         if (!IsPhysicalPathPreviewable(path))
             return;
@@ -395,8 +632,19 @@ public class ViewWindowManager : IDisposable
 
         if (matchedPlugin != null)
         {
-            _invokedPath = path;
-            BeginShowNewWindow(path, matchedPlugin);
+            // Only replace the pending preparation once a valid plugin preview is ready to be shown.
+            CancelPendingMaterialization();
+
+            if (!string.Equals(path, _materializedTempFile, StringComparison.OrdinalIgnoreCase))
+                ReleasePreviousMaterializedFile();
+
+            _previewPath = path;
+            if (hasExplicitPath)
+                _invokedPath = path;
+
+            var fallbackPath = hasExplicitPath ? path : _invokedPath;
+
+            BeginShowInWindow(_viewerWindow, path, matchedPlugin, fallbackPath);
         }
     }
 
@@ -406,9 +654,31 @@ public class ViewWindowManager : IDisposable
             || NativeMethods.VirtualItemInfo.IsVirtual(_invokedPath))
             return;
 
-        var matchedPlugin = PluginManager.GetInstance().FindMatch(_invokedPath);
+        if (_pendingPreparation != null && _pendingPreparation.Window == _viewerWindow)
+        {
+            // A copy is still pending: restart the preparation instead of cancelling it and matching
+            // plugins against the raw shell parsing name.
+            ShowPreparingPreview(_invokedPath);
+            return;
+        }
 
-        BeginShowNewWindow(_invokedPath, matchedPlugin);
+        CancelPendingMaterialization();
+
+        // For shell-only items the preview is shown from a materialized temporary file; prefer it while
+        // it still exists and fall back to the original path otherwise.
+        var previewPath = _previewPath;
+
+        if (string.IsNullOrEmpty(previewPath) || (!File.Exists(previewPath) && !Directory.Exists(previewPath)))
+            previewPath = _invokedPath;
+
+        if (!string.Equals(previewPath, _materializedTempFile, StringComparison.OrdinalIgnoreCase))
+            ReleasePreviousMaterializedFile();
+
+        _previewPath = previewPath;
+
+        var matchedPlugin = PluginManager.GetInstance().FindMatch(previewPath);
+
+        BeginShowInWindow(_viewerWindow, previewPath, matchedPlugin, _invokedPath);
     }
 
     public void ToggleFullscreen()
@@ -419,40 +689,36 @@ public class ViewWindowManager : IDisposable
         _viewerWindow.ToggleFullscreen();
     }
 
-    private void BeginShowNewWindow(string path, IViewer matchedPlugin, string contentPath = null)
+    private void BeginShowNewWindow(string path, IViewer matchedPlugin)
     {
-        var previous = _materializedPath;
-        var keepPrevious = !string.IsNullOrEmpty(contentPath)
-            && string.Equals(contentPath, previous, StringComparison.OrdinalIgnoreCase);
-
-        _viewerWindow.UnloadPlugin();
-
-        if (!keepPrevious)
-        {
-            _materializedPath = null;
-            ShellItemMaterializer.DeleteTree(previous);
-        }
-
-        if (!string.IsNullOrEmpty(contentPath))
-            _materializedPath = contentPath;
-
-        _viewerWindow.BeginShow(matchedPlugin, path, CurrentPluginFailed, contentPath);
+        BeginShowInWindow(_viewerWindow, path, matchedPlugin, path);
     }
 
-    private void CurrentPluginFailed(string path, ExceptionDispatchInfo e)
+    private void BeginShowInWindow(ViewerWindow window, string path, IViewer matchedPlugin, string fallbackPath)
     {
-        var plugin = _viewerWindow.Plugin?.GetType();
-        var retryWithDefaultPlugin = plugin != PluginManager.GetInstance().DefaultPlugin.GetType();
+        window.UnloadPlugin();
 
-        // The same preview reopens with the default plugin, so this close is not reported as PreviewClosed
-        _isReplacingFailedWindow = retryWithDefaultPlugin;
-        try
+        window.BeginShow(matchedPlugin, path, (failedPath, e) => CurrentPluginFailed(window, failedPath, fallbackPath, e));
+    }
+
+    private void CurrentPluginFailed(ViewerWindow window, string path, string fallbackPath, ExceptionDispatchInfo e)
+    {
+        var plugin = window.Plugin?.GetType();
+        var retryWithDefaultPlugin = plugin != PluginManager.GetInstance().DefaultPlugin.GetType();
+        var isManagedWindow = window == _viewerWindow;
+
+        if (isManagedWindow)
         {
-            _viewerWindow.Close();
-        }
-        finally
-        {
-            _isReplacingFailedWindow = false;
+            // The same preview reopens with the default plugin, so this close is not reported as PreviewClosed
+            _isReplacingFailedWindow = retryWithDefaultPlugin;
+            try
+            {
+                window.Close();
+            }
+            finally
+            {
+                _isReplacingFailedWindow = false;
+            }
         }
 
         var name = NativeMethods.VirtualItemInfo.TryParse(path, out var vInfo)
@@ -466,9 +732,32 @@ public class ViewWindowManager : IDisposable
         ProcessHelper.WriteLog(e.SourceException.ToString());
 
         if (retryWithDefaultPlugin)
-            BeginShowNewWindow(path, PluginManager.GetInstance().DefaultPlugin);
+        {
+            if (isManagedWindow)
+            {
+                // Show the fallback info panel for the original shell item (not the temporary copy).
+                _previewPath = fallbackPath;
+
+                if (!string.Equals(fallbackPath, path, StringComparison.OrdinalIgnoreCase))
+                    ReleasePreviousMaterializedFile();
+
+                BeginShowNewWindow(fallbackPath, CreateDefaultPluginInstance());
+            }
+            else
+            {
+                // Detached (pinned) window: keep the fallback in that window, never reopen it in the
+                // managed window.
+                BeginShowInWindow(window, fallbackPath, CreateDefaultPluginInstance(), fallbackPath);
+            }
+        }
+        else if (!isManagedWindow)
+        {
+            window.Close();
+        }
         else if (!NativeMethods.VirtualItemInfo.IsVirtual(path))
+        {
             e.Throw();
+        }
     }
 
     private void InitNewViewerWindow()
@@ -484,9 +773,9 @@ public class ViewWindowManager : IDisposable
             // which sets Pinned=true AND replaces _viewerWindow with a new instance.
             if (w.Pinned && _viewerWindow != w)
                 return;
-
-            AbandonShellCopy();
-            ReleaseMaterializedFile();
+            CancelPendingMaterialization();
+            if (!_isReplacingFailedWindow)
+                ReleasePreviousMaterializedFile();
             StopFocusMonitor();
             InitNewViewerWindow();
             if (!_isReplacingFailedWindow)
@@ -504,17 +793,21 @@ public class ViewWindowManager : IDisposable
         // Keep the theme forced by the plugin, e.g. dark for videos
         _viewerWindow.SwitchTheme(_viewerWindow.ContextObject.Theme);
 
-        // Plugins pick their theme-dependent colors while loading, so the content has to be loaded again
+        // Plugins pick their theme-dependent colors while loading, so the content has to be loaded again.
+        // A pending shell-item placeholder is left alone: recreating PreparingPreview would reset its
+        // title and status, and the final plugin picks up the theme when the copy completes.
         if (_viewerWindow.CurrentTheme != previousTheme
          && _viewerWindow.IsVisible
          && _viewerWindow.Plugin is { } plugin
+         && plugin is not PreparingPreview
          && !string.IsNullOrEmpty(_invokedPath))
         {
-            var content = _materializedPath;
-            if (!string.IsNullOrEmpty(content) && !File.Exists(content))
-                content = null;
+            var previewPath = _previewPath;
 
-            BeginShowNewWindow(_invokedPath, plugin, content);
+            if (string.IsNullOrEmpty(previewPath) || (!File.Exists(previewPath) && !Directory.Exists(previewPath)))
+                previewPath = _invokedPath;
+
+            BeginShowInWindow(_viewerWindow, previewPath, plugin, _invokedPath);
         }
     }
 
@@ -522,10 +815,4 @@ public class ViewWindowManager : IDisposable
     {
         return _instance ??= new ViewWindowManager();
     }
-
-    [DllImport("ole32.dll")]
-    private static extern int OleInitialize(IntPtr reserved);
-
-    [DllImport("ole32.dll")]
-    private static extern void OleUninitialize();
 }
