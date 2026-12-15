@@ -58,6 +58,17 @@ public partial class App : Application
 
     static App()
     {
+        // Compile what the previous run used at startup on spare cores, in parallel with the startup itself
+        try
+        {
+            System.Runtime.ProfileOptimization.SetProfileRoot(SettingHelper.LocalDataPath);
+            System.Runtime.ProfileOptimization.StartProfile("QuickLook.Startup.jitprofile");
+        }
+        catch
+        {
+            // data folder not writable yet: EnsureFolderWritable reports it
+        }
+
         // Set the process render mode based on the user setting
         var processRenderMode = SettingHelper.Get("ProcessRenderMode", failsafe: (int)RenderMode.Default, "QuickLook");
         if (processRenderMode == (int)RenderMode.SoftwareOnly)
@@ -479,6 +490,8 @@ public partial class App : Application
         KeystrokeDispatcher.GetInstance();
         PipeServerManager.GetInstance();
         InteropServer.GetInstance();
+
+        PluginManager.GetInstance().WarmUp();
     }
 
     public static void SetTheme(AppThemeMode theme)
