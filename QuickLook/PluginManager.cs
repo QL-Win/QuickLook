@@ -18,7 +18,6 @@
 using QuickLook.Common.ExtensionMethods;
 using QuickLook.Common.Helpers;
 using QuickLook.Common.Plugin;
-using QuickLook.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -40,13 +39,9 @@ public sealed class PluginManager
 
     private PluginManager()
     {
-        var sw = Stopwatch.StartNew();
         LoadPlugins(App.UserPluginPath);
         LoadPlugins(Path.Combine(App.AppPath, @"QuickLook.Plugin\"));
-        var loadMs = sw.ElapsedMilliseconds;
-        sw.Restart();
         InitLoadedPlugins();
-        KeyboardLog.Write($"Startup: plugins loaded in {loadMs} ms, initialized in {sw.ElapsedMilliseconds} ms");
     }
 
     internal IViewer DefaultPlugin { get; } = new Plugin.InfoPanel.Plugin();
@@ -96,7 +91,6 @@ public sealed class PluginManager
     /// </summary>
     internal void WarmUp()
     {
-        var sw = Stopwatch.StartNew();
         var probe = Path.Combine(Path.GetTempPath(), "QuickLook.WarmUp.nonexistent.txt");
 
         foreach (var plugin in LoadedPlugins)
@@ -116,8 +110,6 @@ public sealed class PluginManager
 
         Application.Current.Dispatcher.BeginInvoke(() =>
         {
-            KeyboardLog.Write($"Startup: CanHandle warm-up done in {sw.ElapsedMilliseconds} ms");
-
             var assemblies = LoadedPlugins.Select(p => p.GetType().Assembly).Distinct().ToArray();
             new Thread(() => PrepareAssemblies(assemblies))
             {
@@ -130,9 +122,6 @@ public sealed class PluginManager
 
     private static void PrepareAssemblies(Assembly[] assemblies)
     {
-        var sw = Stopwatch.StartNew();
-        var count = 0;
-
         foreach (var assembly in assemblies)
         {
             Type[] types;
@@ -173,7 +162,6 @@ public sealed class PluginManager
                     try
                     {
                         RuntimeHelpers.PrepareMethod(method.MethodHandle);
-                        count++;
                     }
                     catch
                     {
@@ -182,8 +170,6 @@ public sealed class PluginManager
                 }
             }
         }
-
-        KeyboardLog.Write($"Startup: precompiled {count} plugin methods in {sw.ElapsedMilliseconds} ms");
     }
 
     private void LoadPlugins(string folder)
@@ -197,7 +183,6 @@ public sealed class PluginManager
             .ToList()
             .ForEach(lib =>
             {
-                var sw = Stopwatch.StartNew();
                 try
                 {
                     Assembly.LoadFrom(lib)
@@ -218,7 +203,6 @@ public sealed class PluginManager
                     ProcessHelper.WriteLog($"Failed to load plugin {Path.GetFileName(lib)}: {ex}");
                     failedPlugins.Add((Path.GetFileName(lib), ex));
                 }
-                KeyboardLog.WriteIfSlow($"startup load {Path.GetFileNameWithoutExtension(lib)}", sw.ElapsedMilliseconds);
             });
 
         LoadedPlugins = [.. LoadedPlugins.OrderByDescending(i => i.Priority)];
@@ -241,7 +225,6 @@ public sealed class PluginManager
     {
         LoadedPlugins.ForEach(i =>
         {
-            var sw = Stopwatch.StartNew();
             try
             {
                 i.Init();
@@ -250,7 +233,6 @@ public sealed class PluginManager
             {
                 ProcessHelper.WriteLog(e.ToString());
             }
-            KeyboardLog.WriteIfSlow($"startup init {i.GetType().Namespace}", sw.ElapsedMilliseconds);
         });
     }
 

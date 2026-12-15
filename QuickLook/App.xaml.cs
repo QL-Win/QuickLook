@@ -370,12 +370,8 @@ public partial class App : Application
 
         NativeMethods.QuickLook.Init();
 
-        var sw = Stopwatch.StartNew();
         PluginManager.GetInstance();
-        var pluginsMs = sw.ElapsedMilliseconds;
-        sw.Restart();
         ViewWindowManager.GetInstance();
-        KeyboardLog.Write($"Startup: plugins {pluginsMs} ms, viewer window {sw.ElapsedMilliseconds} ms, since process start {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:F0} ms");
         KeystrokeDispatcher.GetInstance();
         PipeServerManager.GetInstance();
 
