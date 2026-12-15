@@ -91,7 +91,7 @@ public sealed class PluginManager
     /// </summary>
     internal void WarmUp()
     {
-        var probe = Path.Combine(Path.GetTempPath(), "QuickLook.WarmUp.nonexistent.txt");
+        var probe = Path.Combine(Path.GetTempPath(), "QuickLook.Startup.qldummy");
 
         foreach (var plugin in LoadedPlugins)
         {
