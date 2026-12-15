@@ -109,6 +109,10 @@
       <Platform Solution="*|ARM64" Project="ARM64" />
       <Platform Solution="*|x64" Project="x64" />
     </Project>
+    <Project Path="QuickLook.Plugin/QuickLook.Plugin.TorrentViewer/QuickLook.Plugin.TorrentViewer.csproj">
+      <Platform Solution="*|ARM64" Project="ARM64" />
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
     <Project Path="QuickLook.Plugin/QuickLook.Plugin.VideoViewer/QuickLook.Plugin.VideoViewer.csproj">
       <Platform Solution="*|ARM64" Project="ARM64" />
       <Platform Solution="*|x64" Project="x64" />
@@ -147,6 +151,7 @@
     <BuildDependency Project="QuickLook.Plugin/QuickLook.Plugin.PrefetchViewer/QuickLook.Plugin.PrefetchViewer.csproj" />
     <BuildDependency Project="QuickLook.Plugin/QuickLook.Plugin.TextViewer/QuickLook.Plugin.TextViewer.csproj" />
     <BuildDependency Project="QuickLook.Plugin/QuickLook.Plugin.ThumbnailViewer/QuickLook.Plugin.ThumbnailViewer.csproj" />
+    <BuildDependency Project="QuickLook.Plugin/QuickLook.Plugin.TorrentViewer/QuickLook.Plugin.TorrentViewer.csproj" />
     <BuildDependency Project="QuickLook.Plugin/QuickLook.Plugin.VideoViewer/QuickLook.Plugin.VideoViewer.csproj" />
     <BuildDependency Project="QuickLook/QuickLook.csproj" />
     <Platform Project="x86" />

@@ -76,7 +76,7 @@ const cats = [
   {
     name: "Archives",
     c1: "#d97706", c2: "#f59e0b",
-    exts: ["zip", "rar", "7z", "tar", "gz", "jar"],
+    exts: ["zip", "rar", "7z", "tar", "gz", "torrent"],
     more: 10,
     icon: '<polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/>',
   },

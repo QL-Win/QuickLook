@@ -225,7 +225,7 @@ Extensible with plugins
 - 🐍 Python, JavaScript, C++, Rust
 - 🌐 HTML, CSS, JSON, XML
 - ⚙️ Config files (YAML, TOML, INI)
-- 📦 Archives (ZIP, RAR, 7Z, TAR)
+- 📦 Archives (ZIP, RAR, 7Z, TAR, TORRENT)
 - 🔧 Binary files with hex view
 
 #### 🎵 **Media**
