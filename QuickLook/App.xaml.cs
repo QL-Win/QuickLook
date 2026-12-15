@@ -34,6 +34,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Violeta.Appearance;
+using Wpf.Ui.Violeta.Win32;
 
 namespace QuickLook;
 
@@ -407,9 +408,19 @@ public partial class App : Application
             }
         }
 
-        // Second instance: duplicate
-        MessageBox.Show(TranslationHelper.Get("APP_SECOND_TEXT"), TranslationHelper.Get("APP_SECOND"),
-            MessageBoxButton.OK, MessageBoxImage.Information);
+        // Second instance: duplicate. Theme only this dialog so the preview CLI path stays fast.
+        TaskDialog.SetTheme(AppThemeHelper.GetSavedThemeMode() switch
+        {
+            AppThemeMode.Dark => TaskDialogTheme.Dark,
+            AppThemeMode.Light => TaskDialogTheme.Light,
+            _ => TaskDialogTheme.System,
+        });
+
+        TaskDialogMessageBox.Show(
+            TranslationHelper.Get("APP_SECOND_TEXT"),
+            TranslationHelper.Get("APP_SECOND"),
+            NativeMessageBoxButton.OK,
+            NativeMessageBoxImage.Information);
 
         return false;
     }
