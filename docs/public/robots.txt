@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ql-win.github.io/QuickLook/sitemap.xml
