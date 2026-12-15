@@ -25,8 +25,10 @@ namespace QuickLook.NativeMethods;
 
 /// <summary>
 /// Registers the process identity the Windows shell uses for taskbar grouping
-/// and the system media flyout. Call <see cref="Register"/> before any window is created.
-/// The directory where the lnk file is located %APPDATA%\Microsoft\Windows\Start Menu\Programs
+/// and the system media flyout. Call <see cref="SetProcessAppUserModelId"/> or
+/// <see cref="Register"/> before any window is created.
+/// When requested, a Start menu shortcut is created under
+/// %APPDATA%\Microsoft\Windows\Start Menu\Programs so the flyout can resolve the display name.
 /// </summary>
 internal static class AppUserModel
 {
@@ -37,9 +39,9 @@ internal static class AppUserModel
     };
 
     /// <summary>
-    /// Assigns <paramref name="appUserModelId"/> to this process and publishes
+    /// Assigns <paramref name="appUserModelId"/> to this process and optionally publishes
     /// <paramref name="displayName"/> through a per-user Start menu shortcut.
-    /// The media flyout shows the shortcut name.
+    /// The media flyout shows the shortcut name when one is present.
     /// </summary>
     /// <param name="appUserModelId">
     /// Process identity, such as <c>QuickLook</c>.
@@ -48,19 +50,80 @@ internal static class AppUserModel
     /// <param name="displayName">
     /// Name shown for this app, such as <c>QuickLook</c>.
     /// </param>
-    public static void Register(string appUserModelId, string displayName)
+    /// <param name="createShortcutIfMissing">
+    /// When <c>true</c>, creates the Start menu shortcut if it does not already exist.
+    /// When <c>false</c>, leaves a missing shortcut alone (for example after the user deleted it).
+    /// An existing shortcut is never rewritten.
+    /// </param>
+    public static void Register(string appUserModelId, string displayName, bool createShortcutIfMissing = true)
     {
-        if (string.IsNullOrWhiteSpace(appUserModelId) || appUserModelId.Length >= 128 || appUserModelId.IndexOf(' ') >= 0)
-            throw new ArgumentException("AppUserModelID must be shorter than 128 characters and cannot contain spaces.", nameof(appUserModelId));
-        if (string.IsNullOrWhiteSpace(displayName) || displayName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            throw new ArgumentException("Display name must be a valid file name.", nameof(displayName));
+        ValidateAppUserModelId(appUserModelId);
+        ValidateDisplayName(displayName);
 
-        string shortcutPath = RegisterShortcut(appUserModelId, displayName, out bool shortcutExisted);
+        SetProcessAppUserModelId(appUserModelId);
+
+        if (createShortcutIfMissing)
+            EnsureShortcut(appUserModelId, displayName);
+    }
+
+    /// <summary>
+    /// Assigns <paramref name="appUserModelId"/> to this process without touching any Start menu shortcuts.
+    /// </summary>
+    public static void SetProcessAppUserModelId(string appUserModelId)
+    {
+        ValidateAppUserModelId(appUserModelId);
+
         int hr = SetCurrentProcessExplicitAppUserModelID(appUserModelId);
         if (hr < 0)
             Marshal.ThrowExceptionForHR(hr);
+    }
 
-        NotifyShell(shortcutPath, shortcutExisted ? SHCNE_UPDATEITEM : SHCNE_CREATE);
+    /// <summary>
+    /// Creates a per-user Start menu shortcut for <paramref name="displayName"/> with
+    /// <paramref name="appUserModelId"/> if one does not already exist.
+    /// An existing shortcut is never rewritten.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c> if the shortcut already existed or was created;
+    /// <c>false</c> if the per-user Start menu Programs folder could not be resolved.
+    /// </returns>
+    public static bool EnsureShortcut(string appUserModelId, string displayName)
+    {
+        ValidateAppUserModelId(appUserModelId);
+        ValidateDisplayName(displayName);
+
+        string shortcutPath = GetShortcutPath(displayName);
+        if (string.IsNullOrEmpty(shortcutPath))
+            return false;
+
+        if (!File.Exists(shortcutPath))
+        {
+            RegisterShortcut(appUserModelId, displayName, shortcutPath);
+            NotifyShell(shortcutPath, SHCNE_CREATE);
+        }
+
+        return true;
+    }
+
+    private static string GetShortcutPath(string displayName)
+    {
+        string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+        if (string.IsNullOrWhiteSpace(programs))
+            return null;
+
+        return Path.Combine(programs, displayName + ".lnk");
+    }
+
+    private static void ValidateAppUserModelId(string appUserModelId)
+    {
+        if (string.IsNullOrWhiteSpace(appUserModelId) || appUserModelId.Length >= 128 || appUserModelId.IndexOf(' ') >= 0)
+            throw new ArgumentException("AppUserModelID must be shorter than 128 characters and cannot contain spaces.", nameof(appUserModelId));
+    }
+
+    private static void ValidateDisplayName(string displayName)
+    {
+        if (string.IsNullOrWhiteSpace(displayName) || displayName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new ArgumentException("Display name must be a valid file name.", nameof(displayName));
     }
 
     /// <summary>
@@ -71,11 +134,10 @@ internal static class AppUserModel
     /// </summary>
     public static void RemoveShortcuts(string appUserModelId)
     {
-        if (string.IsNullOrWhiteSpace(appUserModelId) || appUserModelId.Length >= 128 || appUserModelId.IndexOf(' ') >= 0)
-            throw new ArgumentException("AppUserModelID must be shorter than 128 characters and cannot contain spaces.", nameof(appUserModelId));
+        ValidateAppUserModelId(appUserModelId);
 
         string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-        if (!Directory.Exists(programs))
+        if (string.IsNullOrWhiteSpace(programs) || !Directory.Exists(programs))
             return;
 
         foreach (string shortcutPath in Directory.EnumerateFiles(programs, "*.lnk", SearchOption.AllDirectories))
@@ -88,17 +150,13 @@ internal static class AppUserModel
         }
     }
 
-    private static string RegisterShortcut(string appUserModelId, string displayName, out bool shortcutExisted)
+    private static void RegisterShortcut(string appUserModelId, string displayName, string shortcutPath)
     {
-        ProcessModule module = Process.GetCurrentProcess().MainModule;
-        string exePath = module?.FileName;
+        using Process process = Process.GetCurrentProcess();
+        string exePath = process.MainModule?.FileName;
         if (string.IsNullOrEmpty(exePath))
             throw new InvalidOperationException("The current process has no executable path.");
 
-        string shortcutPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.Programs),
-            displayName + ".lnk");
-        shortcutExisted = File.Exists(shortcutPath);
         Directory.CreateDirectory(Path.GetDirectoryName(shortcutPath));
 
         var shellLink = (IShellLinkW)new ShellLink();
@@ -128,8 +186,6 @@ internal static class AppUserModel
         {
             Marshal.FinalReleaseComObject(shellLink);
         }
-
-        return shortcutPath;
     }
 
     private static bool ShortcutHasAppUserModelId(string shortcutPath, string appUserModelId)
@@ -184,7 +240,6 @@ internal static class AppUserModel
 
     private const int SHCNE_DELETE = 0x00000004;
     private const int SHCNE_CREATE = 0x00000002;
-    private const int SHCNE_UPDATEITEM = 0x00002000;
     private const int StgmRead = 0;
     private const uint SHCNF_PATHW = 0x0005;
     private const uint SHCNF_FLUSHNOWAIT = 0x2000;

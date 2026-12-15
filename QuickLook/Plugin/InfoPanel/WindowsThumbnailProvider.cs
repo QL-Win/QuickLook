@@ -20,6 +20,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows.Media.Imaging;
 
 namespace QuickLook.Plugin.InfoPanel;
 
@@ -39,6 +40,30 @@ internal enum ThumbnailOptions
 internal static class WindowsThumbnailProvider
 {
     private const string IShellItem2Guid = "7E9FB0D3-919F-4307-AB2E-9B1860310C93";
+    private const int ShilJumbo = 0x4;
+    private const int IldTransparent = 0x00000001;
+    private static readonly Guid IidImageList = new("46EB5926-582E-4017-9FDF-E8998DAA0950");
+
+    [ComImport, Guid("46EB5926-582E-4017-9FDF-E8998DAA0950"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IImageList
+    {
+        // IImageList vtable slots 0-6 (after IUnknown):
+        [PreserveSig] int _0(); // Add
+        [PreserveSig] int _1(); // ReplaceIcon
+        [PreserveSig] int _2(); // SetOverlayImage
+        [PreserveSig] int _3(); // Replace
+        [PreserveSig] int _4(); // AddMasked
+        [PreserveSig] int _5(); // Draw
+        [PreserveSig] int _6(); // Remove
+        [PreserveSig] int GetIcon(int i, int flags, out IntPtr picon);
+    }
+
+    [DllImport("shell32.dll", PreserveSig = true)]
+    private static extern int SHGetImageList(int imageList, ref Guid iid, out IImageList result);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DestroyIcon(IntPtr icon);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern int SHCreateItemFromParsingName(
@@ -52,22 +77,74 @@ internal static class WindowsThumbnailProvider
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DeleteObject(nint hObject);
 
-    public static Bitmap GetThumbnail(string fileName, int width, int height, ThumbnailOptions options)
+    internal static BitmapSource GetJumboIcon(int iconIndex)
     {
-        var hBitmap = GetHBitmap(Path.GetFullPath(fileName), width, height, options);
-
-        if (hBitmap == IntPtr.Zero)
+        if (iconIndex < 0)
             return null;
 
+        IImageList imageList = null;
+        IntPtr icon = IntPtr.Zero;
         try
         {
-            // return a System.Drawing.Bitmap from the hBitmap
-            return GetBitmapFromHBitmap(hBitmap);
+            var iid = IidImageList;
+            if (SHGetImageList(ShilJumbo, ref iid, out imageList) >= 0 && imageList?.GetIcon(iconIndex, IldTransparent, out icon) >= 0 && icon != IntPtr.Zero)
+            {
+                var source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(icon, System.Windows.Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                source.Freeze();
+                return source;
+            }
         }
         finally
         {
-            // delete HBitmap to avoid memory leaks
-            DeleteObject(hBitmap);
+            if (icon != IntPtr.Zero) DestroyIcon(icon);
+            if (imageList != null && Marshal.IsComObject(imageList)) Marshal.ReleaseComObject(imageList);
+        }
+
+        return null;
+    }
+
+    public static Bitmap GetThumbnail(string fileName, int width, int height, ThumbnailOptions options)
+    {
+        // This method is called from a background task with any path Explorer can hand over.
+        // Path.GetFullPath throws ArgumentException ("Illegal characters in path") for shell parsing
+        // names of MTP device items, so fall back to the raw string: SHCreateItemFromParsingName
+        // understands those parsing names and can still produce a thumbnail.
+        if (string.IsNullOrEmpty(fileName))
+            return null;
+
+        var hBitmap = IntPtr.Zero;
+
+        try
+        {
+            string parseName;
+
+            try
+            {
+                parseName = Path.GetFullPath(fileName);
+            }
+            catch (Exception)
+            {
+                parseName = fileName;
+            }
+
+            hBitmap = GetHBitmap(parseName, width, height, options);
+
+            if (hBitmap == IntPtr.Zero)
+                return null;
+
+            // return a System.Drawing.Bitmap from the hBitmap
+            return GetBitmapFromHBitmap(hBitmap);
+        }
+        catch (Exception)
+        {
+            // Never let a thumbnail failure break the info panel.
+            return null;
+        }
+        finally
+        {
+            if (hBitmap != IntPtr.Zero)
+                // delete HBitmap to avoid memory leaks
+                DeleteObject(hBitmap);
         }
     }
 
@@ -117,24 +194,45 @@ internal static class WindowsThumbnailProvider
 
     private static nint GetHBitmap(string fileName, int width, int height, ThumbnailOptions options)
     {
-        var shellItem2Guid = new Guid(IShellItem2Guid);
-        var retCode =
-            SHCreateItemFromParsingName(fileName, IntPtr.Zero, ref shellItem2Guid, out var nativeShellItem);
+        IShellItem nativeShellItem = null;
 
-        if (retCode != 0)
-            return IntPtr.Zero;
-
-        var nativeSize = new NativeSize
+        try
         {
-            Width = width,
-            Height = height
-        };
+            var shellItem2Guid = new Guid(IShellItem2Guid);
+            var retCode =
+                SHCreateItemFromParsingName(fileName, IntPtr.Zero, ref shellItem2Guid, out nativeShellItem);
 
-        var hr = ((IShellItemImageFactory)nativeShellItem).GetImage(nativeSize, options, out var hBitmap);
+            if (retCode != 0 || nativeShellItem == null)
+                return IntPtr.Zero;
 
-        Marshal.ReleaseComObject(nativeShellItem);
+            var nativeSize = new NativeSize
+            {
+                Width = width,
+                Height = height
+            };
 
-        return hr == HResult.Ok ? hBitmap : IntPtr.Zero;
+            var hr = ((IShellItemImageFactory)nativeShellItem).GetImage(nativeSize, options, out var hBitmap);
+
+            return hr == HResult.Ok ? hBitmap : IntPtr.Zero;
+        }
+        catch (Exception)
+        {
+            return IntPtr.Zero;
+        }
+        finally
+        {
+            if (nativeShellItem != null)
+            {
+                try
+                {
+                    Marshal.ReleaseComObject(nativeShellItem);
+                }
+                catch (Exception)
+                {
+                    // ignored
+                }
+            }
+        }
     }
 
     [ComImport]

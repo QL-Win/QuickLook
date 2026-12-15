@@ -45,7 +45,13 @@ jobs:
       # See https://docs.microsoft.com/visualstudio/msbuild/msbuild-command-line-reference
       run: msbuild /m /p:BuildInParallel=true /p:Configuration=${{env.BUILD_CONFIGURATION}} ${{env.SOLUTION_FILE_PATH}}
 
-    # upload msi and zip artifacts so the publish job below can download and then update latest release via Linux
+    # Build MicaSetup EXE installer (requires Build\Package from the WiX installer pre-build)
+    - name: Pack MicaSetup installer
+      working-directory: ${{env.GITHUB_WORKSPACE}}
+      shell: powershell
+      run: .\Scripts\pack-setup.ps1
+
+    # upload msi, zip, and setup exe artifacts so the publish job below can download and then update latest release via Linux
     - uses: actions/upload-artifact@v6
       with:
         name: quicklook-build-files

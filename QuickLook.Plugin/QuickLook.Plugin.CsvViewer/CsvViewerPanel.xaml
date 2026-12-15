@@ -29,7 +29,7 @@
                   IsReadOnly="True"
                   ItemsSource="{Binding Path=Rows, ElementName=csvViewer}"
                   RowBackground="#00FFFFFF"
-                  SelectionMode="Single"
+                  SelectionMode="Extended"
                   SelectionUnit="Cell"
                   VerticalGridLinesBrush="#19000000" />
         <local:SearchPanel x:Name="searchPanel"

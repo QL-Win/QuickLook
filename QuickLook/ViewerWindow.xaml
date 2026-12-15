@@ -101,10 +101,20 @@
                                     <DataTrigger Binding="{Binding WindowState, ElementName=mainWindow}" Value="Maximized">
                                         <Setter Property="Content" Value="&#xE73F;" />
                                     </DataTrigger>
+                                    <Trigger Property="Tag" Value="Hover">
+                                        <Setter Property="Background" Value="{DynamicResource CaptionButtonHoverBackground}" />
+                                    </Trigger>
+                                    <Trigger Property="Tag" Value="Pressed">
+                                        <Setter Property="Background" Value="{DynamicResource CaptionButtonPressBackground}" />
+                                    </Trigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
                     </Button>
+                    <Button x:Name="buttonMinimizeWindow"
+                            Content="&#xE921;"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource CaptionButtonStyle}" />
                     <Button x:Name="buttonShare"
                             Content="&#xE72D;"
                             DockPanel.Dock="Right"

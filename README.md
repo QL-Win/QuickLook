@@ -28,7 +28,7 @@
 
 <!-- Animated Badges -->
 <p>
-  <a href="https://quicklookapp.vercel.app">
+  <a href="https://ql-win.github.io/QuickLook/">
     <img src="https://img.shields.io/badge/🌐_Official_Website-Visit_Now-00D9FF?style=for-the-badge&labelColor=000000" alt="Official Website">
   </a>
   <a href="https://github.com/QL-Win/QuickLook/releases">
@@ -120,23 +120,21 @@ QuickLook brings that buttery-smooth, instant-preview experience to Windows. No 
 </td>
 <td width="40%">
 
-```
-WITHOUT QuickLook:
-┌─────────────────┐
-│ 1. Double click │
-│ 2. Wait...      │
-│ 3. App loads    │
-│ 4. View file    │
-│ 5. Close app    │
-└─────────────────┘
-   ⏱️ ~10 seconds
-
-WITH QuickLook:
-┌─────────────────┐
-│ 1. Press SPACE  │
-│ 2. Done! ✨     │
-└─────────────────┘
-   ⚡ ~0.2 seconds
+```mermaid
+flowchart TB
+    subgraph withoutQL["⏱️ Without QuickLook"]
+        direction TB
+        w1["Double click"] --> w2["Wait..."]
+        w2 --> w3["App loads"]
+        w3 --> w4["View file"]
+        w4 --> w5["Close app"]
+        w5 --> w6["~10 seconds"]
+    end
+    subgraph withQL["⚡ With QuickLook"]
+        direction TB
+        q1["Press SPACE"] --> q2["Done"]
+        q2 --> q3["~0.2 seconds"]
+    end
 ```
 
 </td>
@@ -227,7 +225,7 @@ Extensible with plugins
 - 🐍 Python, JavaScript, C++, Rust
 - 🌐 HTML, CSS, JSON, XML
 - ⚙️ Config files (YAML, TOML, INI)
-- 📦 Archives (ZIP, RAR, 7Z, TAR)
+- 📦 Archives (ZIP, RAR, 7Z, TAR, TORRENT)
 - 🔧 Binary files with hex view
 
 #### 🎵 **Media**
@@ -420,16 +418,12 @@ scoop install quicklook
 <tr>
 <td width="50%">
 
-```
-Step 1️⃣  Install QuickLook
-         ↓
-Step 2️⃣  It runs automatically
-         ↓
-Step 3️⃣  Select any file
-         ↓
-Step 4️⃣  Press SPACE
-         ↓
-Step 5️⃣  🎉 Magic happens!
+```mermaid
+flowchart TB
+    s1["1 · Install QuickLook"] --> s2["2 · It runs automatically"]
+    s2 --> s3["3 · Select any file"]
+    s3 --> s4["4 · Press SPACE"]
+    s4 --> s5["5 · Magic happens"]
 ```
 
 </td>
@@ -878,7 +872,7 @@ Every User Matters
 
 <br>
 
-<a href="https://quicklookapp.vercel.app">
+<a href="https://ql-win.github.io/QuickLook/">
   <img src="https://img.shields.io/badge/🏠_Visit_Homepage-white?style=for-the-badge" alt="Homepage">
 </a>
 <a href="https://github.com/QL-Win/QuickLook/wiki">
@@ -891,13 +885,13 @@ Every User Matters
   <img src="https://img.shields.io/badge/📦_Download-white?style=for-the-badge" alt="Download">
 </a>
 
-<a href="https://github.com/adnan-bhaldar/QuickLook-Website">
+<a href="https://github.com/QL-Win/QuickLook/tree/master/docs">
   <img src="https://img.shields.io/badge/🌐_Help maintain the homepage-00D9FF?style=for-the-badge&labelColor=000000">
 </a>
 
 <br><br>
 
-<sub>Note: The official website content may be inaccurate or out of date. To help maintain the site, please submit a PR to <a href="https://github.com/adnan-bhaldar/QuickLook-Website">QuickLook Website Repository</a></sub>
+<sub>Note: The official website content may be inaccurate or out of date. To help maintain the site, please submit a PR that edits <a href="https://github.com/QL-Win/QuickLook/tree/master/docs">docs/</a></sub>
 
 <br>
 

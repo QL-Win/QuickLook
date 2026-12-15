@@ -2,7 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:local="clr-namespace:QuickLook.Plugin.AppViewer"
+             xmlns:local="clr-namespace:QuickLook.Plugin.AppViewer.Controls"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              FontSize="14"
              UseLayoutRounding="True"
@@ -11,6 +11,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="GroupBox.xaml" />
+                <ResourceDictionary Source="../Controls/SelectableTextBlock.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </UserControl.Resources>
@@ -87,18 +88,15 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0"
-                           MaxHeight="60"
-                           Padding="3"
-                           FontSize="19"
-                           FontWeight="SemiBold"
-                           LineHeight="25"
-                           TextTrimming="CharacterEllipsis"
-                           TextWrapping="Wrap">
-                    <TextBlock.Inlines>
-                        <Run x:Name="filename" Text="FilenameFilenameFilenameFilenameFilenameFilenameFilenameFilenameFilenameFilename.ext" />
-                    </TextBlock.Inlines>
-                </TextBlock>
+                <local:SelectableTextBlock x:Name="filename"
+                                           Grid.Column="0"
+                                           MaxHeight="60"
+                                           Padding="3"
+                                           FontSize="19"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource WindowTextForeground}"
+                                           Text="FilenameFilenameFilenameFilenameFilenameFilenameFilenameFilenameFilenameFilename.ext"
+                                           TextWrapping="Wrap" />
             </Grid>
             <!--  Application Name  -->
             <TextBlock x:Name="applicationNameTitle"
@@ -107,15 +105,14 @@
                        Padding="3"
                        Foreground="{DynamicResource WindowTextForegroundAlternative}"
                        Text="Application Name" />
-            <TextBlock x:Name="applicationName"
-                       Grid.Row="3"
-                       Grid.Column="2"
-                       Margin="8,0,0,0"
-                       Padding="3"
-                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
-                       Text="Searching..."
-                       TextTrimming="CharacterEllipsis"
-                       TextWrapping="Wrap" />
+            <local:SelectableTextBlock x:Name="applicationName"
+                                       Grid.Row="3"
+                                       Grid.Column="2"
+                                       Margin="8,0,0,0"
+                                       Padding="3"
+                                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
+                                       Text="Searching..."
+                                       TextWrapping="Wrap" />
             <!--  Version  -->
             <TextBlock x:Name="versionTitle"
                        Grid.Row="4"
@@ -123,15 +120,14 @@
                        Padding="3"
                        Foreground="{DynamicResource WindowTextForegroundAlternative}"
                        Text="Version" />
-            <TextBlock x:Name="version"
-                       Grid.Row="4"
-                       Grid.Column="2"
-                       Margin="8,0,0,0"
-                       Padding="3"
-                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
-                       Text="Searching..."
-                       TextTrimming="CharacterEllipsis"
-                       TextWrapping="Wrap" />
+            <local:SelectableTextBlock x:Name="version"
+                                       Grid.Row="4"
+                                       Grid.Column="2"
+                                       Margin="8,0,0,0"
+                                       Padding="3"
+                                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
+                                       Text="Searching..."
+                                       TextWrapping="Wrap" />
             <!--  Architecture  -->
             <TextBlock x:Name="architectureTitle"
                        Grid.Row="5"
@@ -139,15 +135,14 @@
                        Padding="3"
                        Foreground="{DynamicResource WindowTextForegroundAlternative}"
                        Text="Architecture" />
-            <TextBlock x:Name="architectureName"
-                       Grid.Row="5"
-                       Grid.Column="2"
-                       Margin="8,0,0,0"
-                       Padding="3"
-                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
-                       Text="Searching..."
-                       TextTrimming="CharacterEllipsis"
-                       TextWrapping="Wrap" />
+            <local:SelectableTextBlock x:Name="architectureName"
+                                       Grid.Row="5"
+                                       Grid.Column="2"
+                                       Margin="8,0,0,0"
+                                       Padding="3"
+                                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
+                                       Text="Searching..."
+                                       TextWrapping="Wrap" />
             <!--  Vendor  -->
             <TextBlock x:Name="vendorTitle"
                        Grid.Row="6"
@@ -155,15 +150,14 @@
                        Padding="3"
                        Foreground="{DynamicResource WindowTextForegroundAlternative}"
                        Text="Vendor" />
-            <TextBlock x:Name="vendor"
-                       Grid.Row="6"
-                       Grid.Column="2"
-                       Margin="8,0,0,0"
-                       Padding="3"
-                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
-                       Text="Searching..."
-                       TextTrimming="CharacterEllipsis"
-                       TextWrapping="Wrap" />
+            <local:SelectableTextBlock x:Name="vendor"
+                                       Grid.Row="6"
+                                       Grid.Column="2"
+                                       Margin="8,0,0,0"
+                                       Padding="3"
+                                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
+                                       Text="Searching..."
+                                       TextWrapping="Wrap" />
             <!--  Type  -->
             <TextBlock x:Name="typeTitle"
                        Grid.Row="7"
@@ -172,16 +166,15 @@
                        Foreground="{DynamicResource WindowTextForegroundAlternative}"
                        Text="Type"
                        Visibility="Collapsed" />
-            <TextBlock x:Name="type"
-                       Grid.Row="7"
-                       Grid.Column="2"
-                       Margin="8,0,0,0"
-                       Padding="3"
-                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
-                       Text="Searching..."
-                       TextTrimming="CharacterEllipsis"
-                       TextWrapping="Wrap"
-                       Visibility="Collapsed" />
+            <local:SelectableTextBlock x:Name="type"
+                                       Grid.Row="7"
+                                       Grid.Column="2"
+                                       Margin="8,0,0,0"
+                                       Padding="3"
+                                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
+                                       Text="Searching..."
+                                       TextWrapping="Wrap"
+                                       Visibility="Collapsed" />
             <!--  Terminal  -->
             <TextBlock x:Name="terminalTitle"
                        Grid.Row="8"
@@ -190,16 +183,15 @@
                        Foreground="{DynamicResource WindowTextForegroundAlternative}"
                        Text="Terminal"
                        Visibility="Collapsed" />
-            <TextBlock x:Name="terminal"
-                       Grid.Row="8"
-                       Grid.Column="2"
-                       Margin="8,0,0,0"
-                       Padding="3"
-                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
-                       Text="Searching..."
-                       TextTrimming="CharacterEllipsis"
-                       TextWrapping="Wrap"
-                       Visibility="Collapsed" />
+            <local:SelectableTextBlock x:Name="terminal"
+                                       Grid.Row="8"
+                                       Grid.Column="2"
+                                       Margin="8,0,0,0"
+                                       Padding="3"
+                                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
+                                       Text="Searching..."
+                                       TextWrapping="Wrap"
+                                       Visibility="Collapsed" />
             <!--  Total Size  -->
             <TextBlock x:Name="totalSizeTitle"
                        Grid.Row="9"
@@ -207,13 +199,13 @@
                        Padding="3"
                        Foreground="{DynamicResource WindowTextForegroundAlternative}"
                        Text="Total Size" />
-            <TextBlock x:Name="totalSize"
-                       Grid.Row="9"
-                       Grid.Column="2"
-                       Margin="8,0,0,0"
-                       Padding="3"
-                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
-                       Text="Calculating size..." />
+            <local:SelectableTextBlock x:Name="totalSize"
+                                       Grid.Row="9"
+                                       Grid.Column="2"
+                                       Margin="8,0,0,0"
+                                       Padding="3"
+                                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
+                                       Text="Calculating size..." />
             <!--  Last Modified  -->
             <TextBlock x:Name="modDateTitle"
                        Grid.Row="10"
@@ -221,14 +213,13 @@
                        Padding="3"
                        Foreground="{DynamicResource WindowTextForegroundAlternative}"
                        Text="Last Modified" />
-            <TextBlock x:Name="modDate"
-                       Grid.Row="10"
-                       Grid.Column="2"
-                       Margin="8,0,0,0"
-                       Padding="3"
-                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
-                       Text="Searching..."
-                       TextTrimming="CharacterEllipsis" />
+            <local:SelectableTextBlock x:Name="modDate"
+                                       Grid.Row="10"
+                                       Grid.Column="2"
+                                       Margin="8,0,0,0"
+                                       Padding="3"
+                                       Foreground="{DynamicResource WindowTextForegroundAlternative}"
+                                       Text="Searching..." />
             <!--  Environment  -->
             <GroupBox x:Name="environmentGroupBox"
                       Grid.Row="11"

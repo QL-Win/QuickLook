@@ -17,6 +17,7 @@
 
 using QuickLook.Common.ExtensionMethods;
 using QuickLook.Common.Helpers;
+using QuickLook.Common.NativeMethods;
 using QuickLook.Common.Plugin;
 using QuickLook.Helpers;
 using System;
@@ -24,6 +25,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shell;
@@ -82,7 +84,7 @@ public partial class ViewerWindow : Window
             // (e.g. MoveWindow, BringToFront) complete before the window is closed.
             Dispatcher.BeginInvoke(() =>
             {
-                if (IsVisible && !Pinned)
+                if (IsVisible && !Pinned && !IsForegroundOwnedBySelf())
                     Close();
             }, DispatcherPriority.ContextIdle);
         };
@@ -133,10 +135,16 @@ public partial class ViewerWindow : Window
         buttonWindowStatus.Click += (_, _) =>
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
+        buttonMinimizeWindow.Click += (_, _) => WindowState = WindowState.Minimized;
+
         buttonShare.Click += (_, _) => ShareHelper.Share(_path, this);
         buttonOpenWith.Click += (_, _) => ShareHelper.Share(_path, this, true);
 
         buttonReload.Visibility = SettingHelper.Get("ShowReload", false) ? Visibility.Visible : Visibility.Collapsed;
+        buttonMinimizeWindow.Visibility =
+            ShowInTaskbar && !SettingHelper.Get("CloseOnLostFocus", false)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
         moreItemReload.Click += (_, _) =>
         {
@@ -162,6 +170,9 @@ public partial class ViewerWindow : Window
         };
 
         // Set UI translations
+        buttonMinimizeWindow.ToolTip = TranslationHelper.Get("MW_Minimize");
+        System.Windows.Automation.AutomationProperties.SetName(buttonMinimizeWindow,
+            TranslationHelper.Get("MW_Minimize"));
         buttonTop.ToolTip = TranslationHelper.Get("MW_StayTop");
         buttonPin.ToolTip = TranslationHelper.Get("MW_PreventClosing");
         buttonOpenWith.ToolTip = TranslationHelper.Get("MW_OpenWithMenu");
@@ -186,6 +197,8 @@ public partial class ViewerWindow : Window
         base.OnSourceInitialized(e);
 
         WindowHelper.RemoveWindowControls(this);
+
+        EnableSnapLayout();
 
         ApplyWindowBackgroundEffects();
     }
@@ -440,6 +453,24 @@ public partial class ViewerWindow : Window
             : SystembackdropType.Auto;
     }
 
+    /// <summary>
+    /// Whether the foreground window is this window or a dialog owned by it (e.g. MessageBox, SaveFileDialog).
+    /// </summary>
+    private bool IsForegroundOwnedBySelf()
+    {
+        var self = new WindowInteropHelper(this).Handle;
+        if (self == IntPtr.Zero)
+            return false;
+
+        for (var hwnd = User32.GetForegroundWindow(); hwnd != IntPtr.Zero; hwnd = User32.GetWindow(hwnd, User32.GW_OWNER))
+        {
+            if (hwnd == self)
+                return true;
+        }
+
+        return false;
+    }
+
     private void SaveWindowSizeOnSizeChanged(object sender, SizeChangedEventArgs e)
     {
         // first shown?
@@ -472,7 +503,7 @@ public partial class ViewerWindow : Window
         if (!ContextObject.TitlebarOverlap)
             return;
 
-        if (windowCaptionContainer.IsMouseOver)
+        if (windowCaptionContainer.IsMouseOver || _isMaximizeButtonHovered)
             return;
 
         var hide = (Storyboard)windowCaptionContainer.FindResource("HideCaptionContainerStoryboard");

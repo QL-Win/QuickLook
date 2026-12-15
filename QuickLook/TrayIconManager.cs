@@ -38,6 +38,9 @@ internal partial class TrayIconManager : IDisposable
 
     private readonly TrayMenuItem _itemAutorun = null!;
     private readonly TrayMenuItem _itemCloseOnLostFocus = null!;
+    private readonly TrayMenuItem _itemThemeAuto = null!;
+    private readonly TrayMenuItem _itemThemeLight = null!;
+    private readonly TrayMenuItem _itemThemeDark = null!;
 
     private TrayIconManager()
     {
@@ -86,15 +89,45 @@ internal partial class TrayIconManager : IDisposable
                     }),
                     IsEnabled = !App.IsUWP,
                 },
-                _itemCloseOnLostFocus = new TrayMenuItem()
+                new TrayMenuItem()
                 {
-                    Header = TranslationHelper.Get("Icon_CloseOnLostFocus"),
-                    Command = new RelayCommand(() =>
-                    {
-                        var current = SettingHelper.Get("CloseOnLostFocus", false);
-                        SettingHelper.Set("CloseOnLostFocus", !current);
-                    }),
+                    Header = TranslationHelper.Get("Icon_More", failsafe: "More"),
+                    Menu =
+                    [
+                        new TrayMenuItem()
+                        {
+                            Header = TranslationHelper.Get("Icon_Theme", failsafe: "Theme"),
+                            Menu =
+                            [
+                                _itemThemeAuto = new TrayMenuItem()
+                                {
+                                    Header = TranslationHelper.Get("Icon_ThemeAuto", failsafe: "Auto"),
+                                    Command = new RelayCommand(() => ApplyTheme(AppThemeMode.Auto)),
+                                },
+                                _itemThemeLight = new TrayMenuItem()
+                                {
+                                    Header = TranslationHelper.Get("Icon_ThemeLight", failsafe: "Light"),
+                                    Command = new RelayCommand(() => ApplyTheme(AppThemeMode.Light)),
+                                },
+                                _itemThemeDark = new TrayMenuItem()
+                                {
+                                    Header = TranslationHelper.Get("Icon_ThemeDark", failsafe: "Dark"),
+                                    Command = new RelayCommand(() => ApplyTheme(AppThemeMode.Dark)),
+                                },
+                            ],
+                        },
+                        _itemCloseOnLostFocus = new TrayMenuItem()
+                        {
+                            Header = TranslationHelper.Get("Icon_CloseOnLostFocus"),
+                            Command = new RelayCommand(() =>
+                            {
+                                var current = SettingHelper.Get("CloseOnLostFocus", false);
+                                SettingHelper.Set("CloseOnLostFocus", !current);
+                            }),
+                        },
+                    ],
                 },
+                new TraySeparator(),
                 new TrayMenuItem()
                 {
                     Header = TranslationHelper.Get("Icon_Restart"),
@@ -113,7 +146,18 @@ internal partial class TrayIconManager : IDisposable
         {
             _itemAutorun.IsChecked = AutoStartupHelper.IsAutorun();
             _itemCloseOnLostFocus.IsChecked = SettingHelper.Get("CloseOnLostFocus", false);
+            var theme = AppThemeHelper.GetSavedThemeMode();
+            _itemThemeAuto.IsChecked = theme == AppThemeMode.Auto;
+            _itemThemeLight.IsChecked = theme == AppThemeMode.Light;
+            _itemThemeDark.IsChecked = theme == AppThemeMode.Dark;
         };
+    }
+
+    private static void ApplyTheme(AppThemeMode theme)
+    {
+        SettingHelper.Set(SettingHelper.KeyAppTheme, (int)theme, "QuickLook");
+        App.SetTheme(theme);
+        ViewWindowManager.GetInstance().ApplyAppTheme();
     }
 
     public void Dispose()
