@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">uni-app</title>
+  <defs>
+    <linearGradient id="bg" x1="128" y1="0" x2="128" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3AAD4C"/>
+      <stop offset="1" stop-color="#248433"/>
+    </linearGradient>
+    <clipPath id="plate">
+      <rect width="256" height="256" rx="56"/>
+    </clipPath>
+    
+  </defs>
+  <g clip-path="url(#plate)">
+    <rect width="256" height="256" fill="url(#bg)"/>
+    <path fill="#FFFFFF" d="M64.46 64 V192 H191.54 V64 H169.6 V168.23 H85.48 V64 Z"/>
+  </g>
+</svg>

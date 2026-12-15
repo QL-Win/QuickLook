@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Android</title>
+  <defs>
+    <linearGradient id="bg" x1="128" y1="0" x2="128" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8FE3B8"/>
+      <stop offset="1" stop-color="#3FBE84"/>
+    </linearGradient>
+    <clipPath id="plate">
+      <rect width="256" height="256" rx="56"/>
+    </clipPath>
+    <filter id="elev" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#0E3A28" flood-opacity="0.20"/>
+    </filter>
+  </defs>
+  <g clip-path="url(#plate)">
+    <rect width="256" height="256" fill="url(#bg)"/>
+    <g filter="url(#elev)">
+      <path fill="#FFFFFF" fill-rule="evenodd" d="M 61.07 182 H 194.93 A 12 12 0 0 0 206.74 167.88 A 80 80 0 0 0 49.26 167.88 A 12 12 0 0 0 61.07 182 Z M 82.5 152 A 7.5 7.5 0 1 0 97.5 152 A 7.5 7.5 0 1 0 82.5 152 Z M 158.5 152 A 7.5 7.5 0 1 0 173.5 152 A 7.5 7.5 0 1 0 158.5 152 Z"/>
+      <g fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round">
+        <path d="M 88 112.7 L 68 78.1"/>
+        <path d="M 168 112.7 L 188 78.1"/>
+      </g>
+    </g>
+  </g>
+</svg>

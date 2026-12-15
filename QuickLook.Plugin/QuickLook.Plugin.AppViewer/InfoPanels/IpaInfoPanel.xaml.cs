@@ -92,7 +92,7 @@ public partial class IpaInfoPanel : UserControl, IAppInfoPanel
                     }
                     else
                     {
-                        image.Source = new BitmapImage(new Uri("pack://application:,,,/QuickLook.Plugin.AppViewer;component/Resources/ios.png"));
+                        image.Source = new BitmapImage(new Uri("pack://application:,,,/QuickLook.Plugin.AppViewer;component/Resources/apple.png"));
                     }
 
                     _context.IsBusy = false;
