@@ -75,12 +75,25 @@ public sealed class VolumeToIconConverter : DependencyObject, IValueConverter
 
 public sealed class CoverArtConverter : IValueConverter
 {
-    private static readonly BitmapImage emptyImage =
-        new(new Uri("pack://application:,,,/QuickLook.Plugin.VideoViewer;component/Resources/empty.png", UriKind.Absolute));
+    // Lazy so startup warmup can JIT Convert without constructing a thread-affine BitmapImage.
+    // Freeze makes the placeholder usable from whichever thread first materializes it.
+    // private static readonly Lazy<BitmapImage> emptyImage = new(LoadEmptyImage);
+    private static readonly Lazy<BitmapImage> emptyImage = new(static () =>
+    {
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.UriSource = new Uri(
+            "pack://application:,,,/QuickLook.Plugin.VideoViewer;component/Resources/empty.png",
+            UriKind.Absolute);
+        image.EndInit();
+        image.Freeze();
+        return image;
+    });
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
-        return value ?? emptyImage;
+        return value ?? emptyImage.Value;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

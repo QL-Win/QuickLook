@@ -26,7 +26,6 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using UnblockZoneIdentifier;
@@ -88,15 +87,23 @@ public sealed class PluginManager
 
     /// <summary>
     /// Pays the first-use costs (JIT, static constructors, dependent assemblies) at startup instead of
-    /// on the first preview. Each plugin's CanHandle runs once on the UI thread at idle priority, one plugin
-    /// per dispatcher operation so a key press is never held up; then every plugin assembly is compiled
+    /// on the first preview. Only plugin assemblies from this repository are warmed. The set is generated
+    /// from QuickLook.Plugin projects at build time. PrepareMethod runs static constructors, and a
+    /// third-party plugin may initialize thread-affine WPF objects there.
+    /// Each bundled plugin's CanHandle runs once on the UI thread at idle priority, one plugin
+    /// per dispatcher operation so a key press is never held up; then every bundled plugin assembly is compiled
     /// ahead on a low-priority background thread, which also covers Prepare and View.
     /// </summary>
     internal void WarmUp()
     {
+        var bundled = LoadedPlugins.Where(static plugin =>
+        {
+            var name = plugin.GetType().Assembly.GetName().Name;
+            return name != null && BundledPluginAssemblies.Names.Contains(name);
+        }).ToArray();
         var probe = Path.Combine(Path.GetTempPath(), "QuickLook.Startup.qldummy");
 
-        foreach (var plugin in LoadedPlugins)
+        foreach (var plugin in bundled)
         {
             Application.Current.Dispatcher.BeginInvoke(() =>
             {
@@ -113,7 +120,7 @@ public sealed class PluginManager
 
         Application.Current.Dispatcher.BeginInvoke(() =>
         {
-            var assemblies = LoadedPlugins.Select(p => p.GetType().Assembly).Distinct().ToArray();
+            var assemblies = bundled.Select(p => p.GetType().Assembly).Distinct().ToArray();
             new Thread(() => PrepareAssemblies(assemblies))
             {
                 IsBackground = true,
