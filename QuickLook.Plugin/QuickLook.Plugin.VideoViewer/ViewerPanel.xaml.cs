@@ -25,6 +25,7 @@ using QuickLook.Plugin.VideoViewer.LyricTrack;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -56,6 +57,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     private bool _wasPlaying;
     private bool _shouldLoop;
     private bool _useHardwareAcceleration;
+    private readonly string _translationFile;
 
     public ViewerPanel(ContextObject context)
     {
@@ -84,12 +86,12 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         // Apply persisted HW/SW mode to the underlying player if supported.
         HardwareAccelerationModeChanged(UseHardwareAcceleration);
 
-        string translationFile = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Translations.config");
-        buttonPlayPause.ToolTip = TranslationHelper.Get("BTN_PlayPause", translationFile, failsafe: "Play/Pause");
-        buttonLoop.ToolTip = TranslationHelper.Get("BTN_Loop", translationFile, failsafe: "Loop");
-        buttonHardwareAcceleration.ToolTip = TranslationHelper.Get("BTN_HardwareAcceleration", translationFile, failsafe: "Hardware/Software Decoding");
-        buttonMute.ToolTip = TranslationHelper.Get("BTN_Volume", translationFile, failsafe: "Volume");
-        buttonTime.ToolTip = TranslationHelper.Get("BTN_Time", translationFile, failsafe: "Time Elapsed/Remaining");
+        _translationFile = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Translations.config");
+        buttonPlayPause.ToolTip = TranslationHelper.Get("BTN_PlayPause", _translationFile, failsafe: "Play/Pause");
+        buttonLoop.ToolTip = TranslationHelper.Get("BTN_Loop", _translationFile, failsafe: "Loop");
+        UpdateHardwareAccelerationToolTip();
+        buttonMute.ToolTip = TranslationHelper.Get("BTN_Volume", _translationFile, failsafe: "Volume");
+        buttonTime.ToolTip = TranslationHelper.Get("BTN_Time", _translationFile, failsafe: "Time Elapsed/Remaining");
 
         buttonPlayPause.Click += TogglePlayPause;
         buttonLoop.Click += ToggleShouldLoop;
@@ -422,7 +424,17 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     {
         UseHardwareAcceleration = !UseHardwareAcceleration;
         SettingHelper.Set("UseHardwareAcceleration", UseHardwareAcceleration, "QuickLook.Plugin.VideoViewer");
+        UpdateHardwareAccelerationToolTip();
         HardwareAccelerationModeChanged(UseHardwareAcceleration);
+    }
+
+    private void UpdateHardwareAccelerationToolTip()
+    {
+        buttonHardwareAcceleration.ToolTip = UseHardwareAcceleration
+            ? TranslationHelper.Get("BTN_HardwareAcceleration_Hardware", _translationFile,
+                failsafe: "Hardware decoding is on (click to switch to software)")
+            : TranslationHelper.Get("BTN_HardwareAcceleration_Software", _translationFile,
+                failsafe: "Software decoding is on (click to switch to hardware)");
     }
 
     private void HardwareAccelerationModeChanged(bool enable)
@@ -455,6 +467,9 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         }
     }
 
+    /// <summary>
+    /// Loads media for playback and applies video rotation from its metadata.
+    /// </summary>
     public void LoadAndPlay(string path, MediaInfoNative info)
     {
         // Detect whether it is other playback formats
@@ -473,10 +488,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         UpdateMeta(path, info);
 
         // detect rotation
-        _ = double.TryParse(info?.Get(StreamKind.Video, 0, "Rotation"), out var rotation);
-        // Correct rotation: on some machine the value "90" becomes "90000" by some reason
-        if (rotation > 360d)
-            rotation /= 1e3;
+        _ = double.TryParse(info?.Get(StreamKind.Video, 0, "Rotation"), NumberStyles.Float, CultureInfo.InvariantCulture, out var rotation);
         if (Math.Abs(rotation) > 0.1d)
             mediaElement.LayoutTransform = new RotateTransform(rotation, 0.5d, 0.5d);
 

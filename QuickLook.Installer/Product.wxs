@@ -13,6 +13,9 @@
     <Property Id='ALLUSERS' Value='2' />
     <Property Id='MSIINSTALLPERUSER' Value='1' />
 
+    <Icon Id="QuickLook.ico" SourceFile="..\QuickLook\Resources\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="QuickLook.ico" />
+
     <WixVariable Id="WixUILicenseRtf" Value="gpl.rtf" />
 
     <Feature Id="ProductFeature" Title="QuickLook.Installer" Level="1">
@@ -28,7 +31,9 @@
                     Name="QuickLook"
                     Description="QuickLook lets you preview any file by pressing the space bar."
                     Target="[INSTALLFOLDER]QuickLook.exe"
-                    WorkingDirectory="INSTALLFOLDER" />
+                    WorkingDirectory="INSTALLFOLDER">
+            <ShortcutProperty Key="System.AppUserModel.ID" Value="QuickLook" />
+          </Shortcut>
           <RemoveFolder Id="ProgramMenuFolder" On="uninstall" />
           <RegistryValue
             Root="HKCU"

@@ -29,7 +29,7 @@ public interface IViewer
     public int Priority { get; }
 
     /// <summary>
-    /// Do ont-time job when application starts. You may extract nessessary resource here.
+    /// Do ont-time job when application starts. You may extract necessary resource here.
     /// </summary>
     public void Init();
 

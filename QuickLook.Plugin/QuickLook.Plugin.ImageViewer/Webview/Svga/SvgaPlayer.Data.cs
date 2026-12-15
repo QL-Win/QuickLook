@@ -132,13 +132,10 @@ public partial class SvgaPlayer
     }
 
     /// <summary>
-    /// Inflate the SVGA file to get its original data
-    /// The SVGA file has been deflated, so the first step is to inflate it
+    /// Inflate the SVGA 2.x file to get its original protobuf data.
     /// </summary>
     private void InflateSvgaFile(Stream svgaFileBuffer)
     {
-        byte[] inflatedBytes;
-
         // The built-in DeflateStream in Microsoft .NET does not recognize the first two bytes of the file header. For SVGA, these two bytes are 78 9C, which is the default compression indicator for Deflate
         // For more information, see https://stackoverflow.com/questions/17212964/net-zlib-inflate-with-net-4-5
         // For Zlib file header, see https://stackoverflow.com/questions/9050260/what-does-a-zlib-header-look-like
@@ -148,16 +145,13 @@ public partial class SvgaPlayer
         {
             using var stream = new MemoryStream();
             deflatedStream.CopyTo(stream);
-            inflatedBytes = stream.ToArray();
+            _inflatedBytes = stream.ToArray();
         }
-
-        _inflatedBytes = inflatedBytes;
     }
 
     /// <summary>
-    /// Get the SVGA MovieEntity from the inflated data
+    /// Get the SVGA MovieEntity from the inflated protobuf data.
     /// </summary>
-    /// <param name="inflatedBytes"></param>
     private void InitMovieEntity()
     {
         if (_inflatedBytes == null)
@@ -175,7 +169,7 @@ public partial class SvgaPlayer
     }
 
     /// <summary>
-    /// Load SVGA file data
+    /// Load SVGA 2.x file data
     /// </summary>
     /// <param name="svgaFileBuffer">SVGA file binary Stream</param>
     public void LoadSvgaFileData(Stream svgaFileBuffer)

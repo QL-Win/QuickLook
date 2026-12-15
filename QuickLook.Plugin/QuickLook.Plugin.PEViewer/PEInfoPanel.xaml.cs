@@ -93,7 +93,7 @@ public partial class PEInfoPanel : UserControl
                         }
                         catch
                         {
-                            // Non-Section headers errors will not be retryed
+                            // Non-Section headers errors will not be retried
                             break;
                         }
                     }

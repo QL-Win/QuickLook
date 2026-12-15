@@ -15,12 +15,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-using QuickLook.Common.Helpers;
 using QuickLook.Common.Plugin;
 using QuickLook.Common.Plugin.MoreMenu;
 using QuickLook.MediaInfo;
+using QuickLook.MediaInfo.Core;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -31,7 +32,7 @@ namespace QuickLook.Plugin.MediaInfoViewer;
 
 public sealed partial class Plugin : IViewer, IMoreMenuExtended
 {
-    private TextViewerPanel _tvp;
+    private MediaInfoTablePanel _tvp;
 
     public int Priority => int.MinValue;
 
@@ -54,11 +55,8 @@ public sealed partial class Plugin : IViewer, IMoreMenuExtended
 
     public void View(string path, ContextObject context)
     {
-        using MediaInfoNative lib = new();
-        lib.Open(path);
-
-        _tvp = new TextViewerPanel(lib.Inform(), context);
-        AssignHighlightingManager(_tvp, context);
+        _tvp = new MediaInfoTablePanel(Inform(path), context);
+        AssignHighlightingManager(_tvp);
 
         _tvp.Tag = context;
         _tvp.Drop += OnDrop;
@@ -80,9 +78,7 @@ public sealed partial class Plugin : IViewer, IMoreMenuExtended
                     context.Title = $"{Path.GetFileName(path)}";
                 }
 
-                using MediaInfoNative lib = new();
-                lib.Open(path);
-                _tvp!.Text = lib.Inform();
+                _tvp!.Text = Inform(path);
             }
         }
     }
@@ -94,22 +90,56 @@ public sealed partial class Plugin : IViewer, IMoreMenuExtended
         _tvp = null!;
     }
 
-    private void AssignHighlightingManager(TextViewerPanel tvp, ContextObject context)
+    /// <summary>
+    /// Opens MediaInfo for <paramref name="path"/> in a separate window owned by <paramref name="owner"/>.
+    /// The active preview is left in place.
+    /// </summary>
+    public static void ShowStandalone(string path, Window owner)
     {
-        var isDark = OSThemeHelper.AppsUseDarkTheme();
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return;
 
-        if (isDark)
+        MediaInfoWindow.Show(path, owner, Inform);
+    }
+
+    internal static string Inform(string path)
+    {
+        using MediaInfoNative lib = new();
+
+        if (CultureInfo.CurrentUICulture.Name.ToLowerInvariant() switch
+            {
+                "zh-cn" or "zh-hans" or "zh" => MediaInfoLanguage.ChineseSimplified,
+                "zh-tw" or "zh-hk" or "zh-hant" => MediaInfoLanguage.ChineseTraditional,
+                "ja" => MediaInfoLanguage.Japanese,
+                "ko" => MediaInfoLanguage.Korean,
+                "fr" => MediaInfoLanguage.French,
+                "de" => MediaInfoLanguage.German,
+                "es" => MediaInfoLanguage.Spanish,
+                "it" => MediaInfoLanguage.Italian,
+                "ru" => MediaInfoLanguage.Russian,
+                "pt-br" => MediaInfoLanguage.PortugueseBrazilian,
+                "pt" => MediaInfoLanguage.Portuguese,
+                "nl" => MediaInfoLanguage.Dutch,
+                "sv" => MediaInfoLanguage.Swedish,
+                "pl" => MediaInfoLanguage.Polish,
+                "cs" => MediaInfoLanguage.Czech,
+                "ar" => MediaInfoLanguage.Arabic,
+                _ => (MediaInfoLanguage?)null,
+            } is MediaInfoLanguage lang)
         {
-            context.Theme = Themes.Dark;
-            tvp.Background = Brushes.Transparent;
-            tvp.SetResourceReference(TextBlock.ForegroundProperty, "WindowTextForeground");
+            var csv = lang.ToIso639();
+            if (!string.IsNullOrEmpty(csv))
+                lib.Option("Language", csv);
         }
-        else
-        {
-            context.Theme = Themes.Light;
-            tvp.Background = OSThemeHelper.AppsUseDarkTheme()
-                ? new SolidColorBrush(Color.FromArgb(175, 255, 255, 255))
-                : Brushes.Transparent;
-        }
+
+        lib.Open(path);
+        return lib.Inform();
+    }
+
+    private static void AssignHighlightingManager(Control panel)
+    {
+        // Leave context.Theme unset so the window keeps following the QuickLook theme
+        panel.Background = Brushes.Transparent;
+        panel.SetResourceReference(Control.ForegroundProperty, "WindowTextForeground");
     }
 }

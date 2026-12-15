@@ -197,7 +197,7 @@
                 <Button x:Name="buttonHardwareAcceleration"
                         DockPanel.Dock="Left"
                         Style="{StaticResource HardwareAccelerationButtonStyle}"
-                        ToolTip="Hardware/Software Decoding"
+                        ToolTip="Software decoding is on (click to switch to hardware)"
                         Visibility="{Binding HasVideo, ElementName=viewerPanel, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <TextBlock VerticalAlignment="Center">
                         <TextBlock.Style>

@@ -116,6 +116,13 @@ Example:
 - Example:
   - `<ShowWindowTransition>False</ShowWindowTransition>` to disable the show animation.
 
+### `<ContextMenu>`
+- Default: `False`
+- Type: `Boolean`
+- Description: Opt in to automatic registration of the Windows 11 File Explorer top-level QuickLook command for **desktop installed** builds. When `True`, QuickLook registers a sparse shell package at startup. When `False` (the default), that package is not registered, and any previous registration is removed on the next start (or via `QuickLook.exe /register-context-menu` after changing the setting). Portable builds (`portable.lock`) skip registration entirely. **This option has no effect on the Microsoft Store build** — the Store package declares the command in its own AppxManifest, so the Store listing cannot be toggled here.
+- Example:
+  - `<ContextMenu>True</ContextMenu>` to enable automatic Explorer context-menu registration.
+
 ### `<DisableAutoUpdateCheck>`
 - Default: `False`
 - Type: `Boolean`
@@ -145,6 +152,13 @@ Example:
 - Description: Internal flag used by plugin unblock logic after a security block attempt; not normally modified manually.
 - Example:
   - `<TriedUnblock>True</TriedUnblock>`
+
+### `<AppUserModelShortcutProvisioned>`
+- Default: `False`
+- Type: `Boolean`
+- Description: Internal flag recording that installed (non-UWP, non-portable) builds have completed one-time Start menu shortcut provisioning for the process AppUserModelID. Once set to `True`, QuickLook will not recreate the Start menu shortcut if you delete it. Portable builds never create the Start menu shortcut.
+- Example:
+  - `<AppUserModelShortcutProvisioned>True</AppUserModelShortcutProvisioned>`
 
 ### Extension filter options
 These keys are also stored in `QuickLook.config`.
@@ -265,6 +279,20 @@ These keys are also stored in `QuickLook.config`.
 
 ## QuickLook.Plugin.TextViewer.config options
 
+### `<ShowLineNumbers>`
+- Default: `True`
+- Type: `Boolean`
+- Description: Show line numbers in text previews. Toggle with `Alt+L` while previewing; the choice is saved for subsequent previews and application restarts.
+- Example:
+  - `<ShowLineNumbers>False</ShowLineNumbers>` to hide line numbers.
+
+### `<WordWrap>`
+- Default: `True`
+- Type: `Boolean`
+- Description: Wrap long lines in text previews. Toggle with `Alt+Z` while previewing; the choice is saved for subsequent previews and application restarts.
+- Example:
+  - `<WordWrap>False</WordWrap>` to disable word wrap.
+
 ### `<UseFormatDetector>`
 - Default: `True`
 - Type: `Boolean`
@@ -275,7 +303,7 @@ These keys are also stored in `QuickLook.config`.
 ### `<AllowDarkTheme>`
 - Default: default theme behavior
 - Type: `Boolean`
-- Description: Allow dark theme usage in the text viewer when the system is in dark mode. If disabled, light theme is used even when the theme would otherwise be dark.
+- Description: Allow dark theme usage in the text viewer when QuickLook is in dark mode. If disabled, light theme is used even when the theme would otherwise be dark.
 - Example:
   - `<AllowDarkTheme>True</AllowDarkTheme>`
 
@@ -297,4 +325,4 @@ These keys are also stored in `QuickLook.config`.
 
 - All option names are case-sensitive and stored as XML element names under `<Settings>`.
 - Plugin option domain names correspond to config file names, e.g. `QuickLook.Plugin.ImageViewer` → `QuickLook.Plugin.ImageViewer.config`.
-- `LastUpdateTicks` and `TriedUnblock` are internal state values and generally do not need manual editing.
+- `LastUpdateTicks`, `TriedUnblock`, and `AppUserModelShortcutProvisioned` are internal state values and generally do not need manual editing.

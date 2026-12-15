@@ -91,7 +91,6 @@ internal static class WebHandler
             else
                 context.PreferredSize = new Size(800, 600);
 
-            context.Theme = (Themes)SettingHelper.Get("LastTheme", 1, "QuickLook.Plugin.ImageViewer");
             return true;
         }
 

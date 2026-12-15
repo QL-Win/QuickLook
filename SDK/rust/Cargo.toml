@@ -1,0 +1,14 @@
+[package]
+name = "quicklook-win"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.70"
+description = "Drive the QuickLook preview window on Windows from a file manager or any other application"
+license = "0BSD"
+repository = "https://github.com/QL-Win/QuickLook"
+homepage = "https://github.com/QL-Win/QuickLook/tree/master/sdk"
+readme = "../README.md"
+keywords = ["quicklook", "preview", "file-manager", "windows"]
+categories = ["api-bindings", "os::windows-apis"]
+
+[dependencies]

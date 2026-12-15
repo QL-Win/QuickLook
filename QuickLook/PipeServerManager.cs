@@ -116,6 +116,10 @@ public class PipeServerManager : IDisposable
 
     private bool MessageReceived(string msg)
     {
+        // A client that connects and disconnects without writing a line yields null
+        if (msg == null)
+            return false;
+
         var split = msg.Split('|');
         if (split.Length <= 1)
             return false;

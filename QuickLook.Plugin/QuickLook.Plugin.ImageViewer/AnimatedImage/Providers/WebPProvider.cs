@@ -18,24 +18,34 @@
 using ImageGlass.Base.Photoing.Codecs;
 using ImageGlass.WebP;
 using ImageMagick;
-using ImageMagick.Formats;
 using QuickLook.Common.Helpers;
 using QuickLook.Common.Plugin;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
-using System.Linq;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace QuickLook.Plugin.ImageViewer.AnimatedImage.Providers;
 
 internal class WebPProvider : ImageMagickProvider
 {
-    private bool _isPlaying;
+    private const int MaxAnimationFrameCount = 1000;
+    private const int MaxCanvasDimension = 16384;
+    private const int BytesPerPixel = 4;
+    private const long MaxSourceFileBytes = 256L * 1024 * 1024;
+    private const long MaxDecodedAnimationBytes = 512L * 1024 * 1024;
+    private const long MaxStaticFrameBytes = 128L * 1024 * 1024;
+
+    private readonly object _playbackLock = new();
+    private CancellationTokenSource _playbackCancellation;
+    private bool _disposed;
 
     public WebPProvider(Uri path, MetaProvider meta, ContextObject contextObject) : base(path, meta, contextObject)
     {
@@ -45,98 +55,391 @@ internal class WebPProvider : ImageMagickProvider
     {
         return new Task<BitmapSource>(() =>
         {
-            var settings = new MagickReadSettings
-            {
-                BackgroundColor = MagickColors.None,
-                Defines = new DngReadDefines
-                {
-                    OutputColor = DngOutputColor.SRGB,
-                    UseCameraWhiteBalance = true,
-                    DisableAutoBrightness = false,
-                }
-            };
+            WebPAnimationInfo animationInfo = null;
 
             try
             {
-                // Unfortunately we only support Animated WebP on x64 platforms
-                if (Environment.Is64BitProcess)
-                {
-                    var layers = MagickImageInfo.ReadCollection(Path.LocalPath);
-                    int count = layers.Count();
+                WebPAnimationInspectionStatus status;
+                string error;
+                long sourceLength;
 
-                    // Animated WebP image
-                    if (count > 1)
-                    {
-                        return AnimatedWebP(Path.LocalPath);
-                    }
-                    else
-                    {
-                        return base.GetRenderedFrame();
-                    }
+                using (var stream = OpenSource())
+                {
+                    sourceLength = stream.Length;
+                    status = WebPAnimationInspector.Inspect(
+                        stream,
+                        MaxAnimationFrameCount,
+                        out animationInfo,
+                        out error);
                 }
 
-                return base.GetRenderedFrame();
+                if (status == WebPAnimationInspectionStatus.NotAnimated)
+                    return base.GetRenderedFrame();
+
+                if (status == WebPAnimationInspectionStatus.Invalid)
+                {
+                    return GetStaticFallback(
+                        animationInfo,
+                        $"Animated WebP rejected before decoding: {error}");
+                }
+
+                // A single-frame animation is a still image
+                if (animationInfo.FrameCount < 2)
+                    return GetStaticFallback(animationInfo, null);
+
+                // Unfortunately we only support Animated WebP on x64 platforms
+                if (!Environment.Is64BitProcess)
+                    return GetStaticFallback(animationInfo, null);
+
+                if (sourceLength > MaxSourceFileBytes)
+                {
+                    return GetStaticFallback(
+                        animationInfo,
+                        $"Animated WebP source is too large ({sourceLength} bytes)");
+                }
+
+                if (!TryValidateAnimation(animationInfo, out error))
+                {
+                    return GetStaticFallback(
+                        animationInfo,
+                        $"Animated WebP exceeds decode limits: {error}");
+                }
+
+                return AnimatedWebP();
             }
             catch (Exception e)
             {
-                ProcessHelper.WriteLog(e.ToString());
-                return null!;
+                StopPlayback();
+                return GetStaticFallback(
+                    animationInfo,
+                    $"Failed to decode animated WebP: {e}");
             }
         });
     }
 
     public override void Dispose()
     {
-        _isPlaying = false;
+        lock (_playbackLock)
+        {
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            CancelPlayback();
+        }
+
         base.Dispose();
     }
 
-    private BitmapSource AnimatedWebP(string fileName)
+    private BitmapSource AnimatedWebP()
     {
-        using var webP = new WebPWrapper();
+        var data = ReadSource();
 
-        var aniWebP = webP.AnimLoad(fileName);
-        var frames = aniWebP.Select(frame =>
+        // Check the bytes that get decoded: the file may have changed since it was first inspected.
+        WebPAnimationInspectionStatus status;
+        WebPAnimationInfo animationInfo;
+        string error;
+
+        using (var stream = new MemoryStream(data, false))
+            status = WebPAnimationInspector.Inspect(stream, MaxAnimationFrameCount, out animationInfo, out error);
+
+        if (status != WebPAnimationInspectionStatus.Animated || animationInfo.FrameCount < 2)
+            throw new InvalidDataException($"Animated WebP changed while loading: {error ?? status.ToString()}");
+
+        if (!TryValidateAnimation(animationInfo, out error))
+            throw new InvalidDataException($"Animated WebP exceeds decode limits: {error}");
+
+        var frames = DecodeAnimationFrames(data, animationInfo);
+        WriteableBitmap writeableBitmap;
+
+        try
         {
-            var duration = frame.Duration > 0 ? frame.Duration : 100;
-            var bitmap = frame.Bitmap;
-
-            return new AnimatedImgFrame(frame.Bitmap, (uint)duration);
-        });
-
-        var animatedImg = new AnimatedImg(frames, frames.Count());
-
-        var writeableBitmap = Application.Current.Dispatcher.Invoke(() =>
+            writeableBitmap = Application.Current.Dispatcher.Invoke(
+                () => ((Bitmap)frames[0].Bitmap).ToWriteableBitmap());
+        }
+        catch
         {
-            var frame = animatedImg.Frames.ElementAt(0);
-            var bitmap = (Bitmap)frame.Bitmap;
-            return bitmap.ToWriteableBitmap();
-        });
+            DisposeFrames(frames);
+            throw;
+        }
 
-        _isPlaying = true;
-        _ = Task.Factory.StartNew(() =>
+        if (!StartPlayback(frames, writeableBitmap))
+            DisposeFrames(frames);
+
+        return writeableBitmap;
+    }
+
+    private static List<AnimatedImgFrame> DecodeAnimationFrames(byte[] data, WebPAnimationInfo animationInfo)
+    {
+        var frames = new List<AnimatedImgFrame>(animationInfo.FrameCount);
+
+        try
         {
-            while (_isPlaying)
+            using var webP = new WebPWrapper();
+
+            // AnimDecode returns every frame at once, so take ownership of all bitmaps before validating any.
+            foreach (var frameData in webP.AnimDecode(data))
             {
-                foreach (var frame in animatedImg.Frames)
+                var duration = frameData?.Duration > 0
+                    ? Math.Min(frameData.Duration, 60_000)
+                    : 100;
+
+                frames.Add(new AnimatedImgFrame(frameData?.Bitmap, (uint)duration));
+            }
+
+            if (frames.Count != animationInfo.FrameCount)
+            {
+                throw new InvalidDataException(
+                    $"Animated WebP decoded {frames.Count} frames, expected {animationInfo.FrameCount}");
+            }
+
+            foreach (var frame in frames)
+            {
+                if (frame.Bitmap is not Bitmap bitmap)
+                    throw new InvalidDataException("Animated WebP returned an empty frame");
+
+                if (bitmap.Width != animationInfo.Width || bitmap.Height != animationInfo.Height)
                 {
-                    if (!_isPlaying) break;
-
-                    writeableBitmap.Dispatcher.Invoke(() =>
-                    {
-                        var bitmap = (Bitmap)frame.Bitmap;
-                        bitmap.CopyToWriteableBitmap(writeableBitmap);
-                    });
-
-                    Thread.Sleep((int)frame.Duration.TotalMilliseconds);
+                    throw new InvalidDataException(
+                        $"Animated WebP frame size {bitmap.Width}x{bitmap.Height} does not match " +
+                        $"the declared canvas {animationInfo.Width}x{animationInfo.Height}");
                 }
             }
 
-            animatedImg?.Dispose();
-            animatedImg = null;
-        }, TaskCreationOptions.LongRunning);
+            return frames;
+        }
+        catch
+        {
+            DisposeFrames(frames);
+            throw;
+        }
+    }
 
-        return writeableBitmap;
+    private bool StartPlayback(List<AnimatedImgFrame> frames, WriteableBitmap writeableBitmap)
+    {
+        var cancellation = new CancellationTokenSource();
+
+        lock (_playbackLock)
+        {
+            if (_disposed)
+            {
+                cancellation.Dispose();
+                return false;
+            }
+
+            CancelPlayback();
+            _playbackCancellation = cancellation;
+        }
+
+        try
+        {
+            _ = Task.Factory.StartNew(
+                () => PlayAnimation(frames, writeableBitmap, cancellation),
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
+            return true;
+        }
+        catch (Exception e)
+        {
+            ReleasePlayback(cancellation);
+            ProcessHelper.WriteLog($"Unable to start animated WebP playback: {e}");
+            return false;
+        }
+    }
+
+    private void PlayAnimation(
+        List<AnimatedImgFrame> frames,
+        WriteableBitmap writeableBitmap,
+        CancellationTokenSource cancellation)
+    {
+        var token = cancellation.Token;
+
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                foreach (var frame in frames)
+                {
+                    token.ThrowIfCancellationRequested();
+
+                    if (frame?.Bitmap is not Bitmap bitmap)
+                        throw new InvalidDataException("Animated WebP playback encountered an empty frame");
+
+                    writeableBitmap.Dispatcher.Invoke(() =>
+                    {
+                        token.ThrowIfCancellationRequested();
+                        bitmap.CopyToWriteableBitmap(writeableBitmap);
+                    }, DispatcherPriority.Normal, token);
+
+                    var delay = frame.Duration <= TimeSpan.Zero
+                        ? 100
+                        : Math.Min((int)frame.Duration.TotalMilliseconds, 60_000);
+
+                    if (token.WaitHandle.WaitOne(delay))
+                        break;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e)
+        {
+            ProcessHelper.WriteLog($"Animated WebP playback stopped: {e}");
+        }
+        finally
+        {
+            DisposeFrames(frames);
+            ReleasePlayback(cancellation);
+        }
+    }
+
+    private void StopPlayback()
+    {
+        lock (_playbackLock)
+            CancelPlayback();
+    }
+
+    // Callers must hold _playbackLock, which also guards ReleasePlayback disposing the token source.
+    private void CancelPlayback()
+    {
+        _playbackCancellation?.Cancel();
+        _playbackCancellation = null;
+    }
+
+    private void ReleasePlayback(CancellationTokenSource cancellation)
+    {
+        lock (_playbackLock)
+        {
+            if (ReferenceEquals(_playbackCancellation, cancellation))
+                _playbackCancellation = null;
+
+            cancellation.Dispose();
+        }
+    }
+
+    private BitmapSource GetStaticFallback(WebPAnimationInfo animationInfo, string message)
+    {
+        if (message != null)
+            ProcessHelper.WriteLog(message);
+
+        if (!CanDecodeStaticFrame(animationInfo))
+        {
+            if (animationInfo != null)
+                ProcessHelper.WriteLog($"WebP canvas {animationInfo.Width}x{animationInfo.Height} is too large for a static preview");
+
+            return null!;
+        }
+
+        try
+        {
+            byte[] firstFrame;
+            using (var stream = OpenSource())
+                firstFrame = WebPAnimationInspector.ReadFirstFrame(stream, animationInfo, MaxSourceFileBytes);
+
+            if (firstFrame == null)
+                return null!;
+
+            // ImageMagick decodes every frame of an animation even when asked for one,
+            // so hand it a copy that contains only the first frame.
+            var settings = CreateReadSettings();
+            settings.Format = MagickFormat.WebP;
+
+            using var image = new MagickImage(firstFrame, settings);
+            return RenderMagickImage(image);
+        }
+        catch (Exception e)
+        {
+            ProcessHelper.WriteLog($"Unable to render static WebP fallback: {e}");
+            return null!;
+        }
+    }
+
+    private byte[] ReadSource()
+    {
+        using var stream = OpenSource();
+
+        if (stream.Length > MaxSourceFileBytes)
+            throw new InvalidDataException($"Animated WebP source is too large ({stream.Length} bytes)");
+
+        var data = new byte[stream.Length];
+        var offset = 0;
+
+        while (offset < data.Length)
+        {
+            var read = stream.Read(data, offset, data.Length - offset);
+            if (read == 0)
+                throw new EndOfStreamException("Animated WebP ended unexpectedly");
+
+            offset += read;
+        }
+
+        return data;
+    }
+
+    private FileStream OpenSource()
+    {
+        return new FileStream(
+            Path.LocalPath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+    }
+
+    private static bool TryValidateAnimation(WebPAnimationInfo info, out string error)
+    {
+        if (info.Width <= 0 || info.Height <= 0)
+        {
+            error = "canvas dimensions are invalid";
+            return false;
+        }
+
+        if (info.Width > MaxCanvasDimension || info.Height > MaxCanvasDimension)
+        {
+            error = $"canvas {info.Width}x{info.Height} exceeds {MaxCanvasDimension}px";
+            return false;
+        }
+
+        var frameBytes = (long)info.Width * info.Height * BytesPerPixel;
+        var requiredBytesWithOutputBuffer = frameBytes * (info.FrameCount + 1L);
+
+        if (requiredBytesWithOutputBuffer > MaxDecodedAnimationBytes)
+        {
+            error =
+                $"{info.FrameCount} frames at {info.Width}x{info.Height} would require " +
+                $"{requiredBytesWithOutputBuffer} bytes (limit {MaxDecodedAnimationBytes})";
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
+
+    private static bool CanDecodeStaticFrame(WebPAnimationInfo info)
+    {
+        if (info == null || info.Width <= 0 || info.Height <= 0)
+            return false;
+
+        if (info.Width > MaxCanvasDimension || info.Height > MaxCanvasDimension)
+            return false;
+
+        return (long)info.Width * info.Height * BytesPerPixel <= MaxStaticFrameBytes;
+    }
+
+    private static void DisposeFrames(IEnumerable<AnimatedImgFrame> frames)
+    {
+        foreach (var frame in frames)
+        {
+            try
+            {
+                frame.Dispose();
+            }
+            catch (Exception e)
+            {
+                ProcessHelper.WriteLog($"Unable to release animated WebP frame: {e}");
+            }
+        }
     }
 }
 
