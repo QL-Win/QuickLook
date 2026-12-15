@@ -37,6 +37,7 @@ public partial class PdfViewerControl : UserControl, INotifyPropertyChanged, IDi
     private double _minZoomFactor = double.NaN;
 
     private bool _pdfLoaded;
+    private bool _needsRenderOnLayout;
     private double _viewRenderFactor = double.NaN;
 
     public PdfViewerControl()
@@ -50,6 +51,7 @@ public partial class PdfViewerControl : UserControl, INotifyPropertyChanged, IDi
 
         pagePanel.ZoomChanged += ReRenderCurrentPageDelayed;
         pagePanel.ImageScrolled += NavigatePage;
+        pagePanel.SizeChanged += OnPagePanelSizeChanged;
     }
 
     public ObservableCollection<int> PageThumbnails { get; set; } = [];
@@ -79,8 +81,10 @@ public partial class PdfViewerControl : UserControl, INotifyPropertyChanged, IDi
         {
             pagePanel.ZoomChanged -= ReRenderCurrentPageDelayed;
             pagePanel.ImageScrolled -= NavigatePage;
+            pagePanel.SizeChanged -= OnPagePanelSizeChanged;
         }
 
+        _needsRenderOnLayout = false;
         _pdfLoaded = false;
         PdfDocumentWrapper?.Dispose();
         PdfDocumentWrapper = null;
@@ -91,6 +95,23 @@ public partial class PdfViewerControl : UserControl, INotifyPropertyChanged, IDi
     private void ReRenderCurrentPageDelayed(object sender, EventArgs e)
     {
         ReRenderCurrentPage();
+    }
+
+    private void OnPagePanelSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!_needsRenderOnLayout || !_pdfLoaded)
+            return;
+
+        if (e.NewSize.Width <= 0 || e.NewSize.Height <= 0)
+            return;
+
+        ReRenderCurrentPage();
+
+        if (_initPage && !_needsRenderOnLayout)
+        {
+            _initPage = false;
+            pagePanel.DoZoomToFit();
+        }
     }
 
     public event EventHandler CurrentPageChanged;
@@ -144,10 +165,20 @@ public partial class PdfViewerControl : UserControl, INotifyPropertyChanged, IDi
 
     private void ReRenderCurrentPage()
     {
-        if (!_pdfLoaded)
+        if (!_pdfLoaded || PdfDocumentWrapper?.PdfDocument == null)
             return;
 
         if (CurrentPage < 0 || CurrentPage >= TotalPages)
+            return;
+
+        if (pagePanel.ActualWidth <= 0 || pagePanel.ActualHeight <= 0)
+        {
+            _needsRenderOnLayout = true;
+            return;
+        }
+
+        var pageSize = PdfDocumentWrapper.PdfDocument.PageSizes[CurrentPage];
+        if (pageSize.Width <= 0 || pageSize.Height <= 0)
             return;
 
         Debug.WriteLine($"Re-rendering page {CurrentPage}");
@@ -159,16 +190,19 @@ public partial class PdfViewerControl : UserControl, INotifyPropertyChanged, IDi
         // First time showing. Set thresholds here.
         if (double.IsNaN(_minZoomFactor) || double.IsNaN(_maxZoomFactor))
         {
-            factor = Math.Min(pagePanel.ActualHeight / PdfDocumentWrapper.PdfDocument.PageSizes[CurrentPage].Height,
-                pagePanel.ActualWidth / PdfDocumentWrapper.PdfDocument.PageSizes[CurrentPage].Width);
+            factor = Math.Min(pagePanel.ActualHeight / pageSize.Height,
+                pagePanel.ActualWidth / pageSize.Width);
+            if (factor <= 0 || double.IsNaN(factor) || double.IsInfinity(factor))
+                return;
+
             _viewRenderFactor = factor;
             _minZoomFactor = 0.1 * factor;
             _maxZoomFactor = 5 * factor;
         }
         else if (pagePanel.ZoomToFit)
         {
-            factor = Math.Min(pagePanel.ActualHeight / PdfDocumentWrapper.PdfDocument.PageSizes[CurrentPage].Height,
-                pagePanel.ActualWidth / PdfDocumentWrapper.PdfDocument.PageSizes[CurrentPage].Width);
+            factor = Math.Min(pagePanel.ActualHeight / pageSize.Height,
+                pagePanel.ActualWidth / pageSize.Width);
         }
         else
         {
@@ -179,8 +213,14 @@ public partial class PdfViewerControl : UserControl, INotifyPropertyChanged, IDi
             pagePanel.MaxZoomFactor = _maxZoomFactor / factor;
         }
 
-        var image = PdfDocumentWrapper.Render(CurrentPage, factor);
+        if (factor <= 0 || double.IsNaN(factor) || double.IsInfinity(factor))
+            return;
 
+        var image = PdfDocumentWrapper.Render(CurrentPage, factor);
+        if (image == null)
+            return;
+
+        _needsRenderOnLayout = false;
         pagePanel.Source = image;
         pagePanel.ResetZoom();
 
@@ -203,7 +243,7 @@ public partial class PdfViewerControl : UserControl, INotifyPropertyChanged, IDi
 
         ReRenderCurrentPage();
 
-        if (_initPage)
+        if (_initPage && !_needsRenderOnLayout)
         {
             _initPage = false;
             pagePanel.DoZoomToFit();
