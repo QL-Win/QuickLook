@@ -28,7 +28,7 @@
 
 <!-- Animated Badges -->
 <p>
-  <a href="https://quicklookapp.vercel.app">
+  <a href="https://ql-win.github.io/QuickLook/">
     <img src="https://img.shields.io/badge/🌐_Official_Website-Visit_Now-00D9FF?style=for-the-badge&labelColor=000000" alt="Official Website">
   </a>
   <a href="https://github.com/QL-Win/QuickLook/releases">
@@ -872,7 +872,7 @@ Every User Matters
 
 <br>
 
-<a href="https://quicklookapp.vercel.app">
+<a href="https://ql-win.github.io/QuickLook/">
   <img src="https://img.shields.io/badge/🏠_Visit_Homepage-white?style=for-the-badge" alt="Homepage">
 </a>
 <a href="https://github.com/QL-Win/QuickLook/wiki">
@@ -885,13 +885,13 @@ Every User Matters
   <img src="https://img.shields.io/badge/📦_Download-white?style=for-the-badge" alt="Download">
 </a>
 
-<a href="https://github.com/adnan-bhaldar/QuickLook-Website">
+<a href="https://github.com/QL-Win/QuickLook/tree/master/docs">
   <img src="https://img.shields.io/badge/🌐_Help maintain the homepage-00D9FF?style=for-the-badge&labelColor=000000">
 </a>
 
 <br><br>
 
-<sub>Note: The official website content may be inaccurate or out of date. To help maintain the site, please submit a PR to <a href="https://github.com/adnan-bhaldar/QuickLook-Website">QuickLook Website Repository</a></sub>
+<sub>Note: The official website content may be inaccurate or out of date. To help maintain the site, please submit a PR that edits <a href="https://github.com/QL-Win/QuickLook/tree/master/docs">docs/</a></sub>
 
 <br>
 
