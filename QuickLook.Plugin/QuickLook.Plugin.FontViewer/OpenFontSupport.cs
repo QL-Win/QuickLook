@@ -15,10 +15,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using PureSharpCompress.Compressors;
+using PureSharpCompress.Compressors.Deflate;
 using QuickLook.Typography.OpenFont;
 using System;
 using System.IO;
-using System.IO.Compression;
 using Typography.OpenFont;
 using Typography.OpenFont.WebFont;
 
@@ -43,7 +44,7 @@ internal static class OpenFontSupport
 
             OurOpenFontSystemSetup.SetupWoff2DecompressFunctions();
 
-            // WOFF 1.0 stores tables as zlib; net462 has DeflateStream but not ZLibStream
+            // WOFF 1.0 stores tables as zlib
             WoffDefaultZlibDecompressFunc.DecompressHandler ??= static (compressed, output) =>
             {
                 try
@@ -51,10 +52,10 @@ internal static class OpenFontSupport
                     if (compressed is null || output is null || compressed.Length < 2)
                         return false;
 
-                    using var input = new MemoryStream(compressed, 2, compressed.Length - 2);
-                    using var deflate = new DeflateStream(input, CompressionMode.Decompress);
+                    using var input = new MemoryStream(compressed);
+                    using var zlib = new ZlibStream(input, CompressionMode.Decompress);
                     using var ms = new MemoryStream(output.Length);
-                    deflate.CopyTo(ms);
+                    zlib.CopyTo(ms);
 
                     if (ms.Length != output.Length)
                         return false;

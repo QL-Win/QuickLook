@@ -53,7 +53,10 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="PureSharpCompress" Version="0.40.0" />
+        <PackageReference Include="PureSharpCompress" Version="0.40.0">
+            <PrivateAssets>all</PrivateAssets>
+            <ExcludeAssets>runtime</ExcludeAssets>
+        </PackageReference>
         <PackageReference Include="UTF.Unknown" Version="2.8.0" />
         <PackageReference Include="WindowsAPICodePack.Shell.CommonFileDialogs" Version="1.1.5" />
     </ItemGroup>

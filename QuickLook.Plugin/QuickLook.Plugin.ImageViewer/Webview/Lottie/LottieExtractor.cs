@@ -15,9 +15,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using PureSharpCompress.Archives.Zip;
+using PureSharpCompress.Readers;
+using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Text;
 
@@ -28,14 +30,14 @@ internal static class LottieExtractor
     public static string GetJsonContent(string path)
     {
         using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var zipArchive = new ZipArchive(fileStream, ZipArchiveMode.Read);
+        using var zipArchive = ZipArchive.Open(fileStream, new ReaderOptions());
 
-        var manifestEntry = zipArchive.GetEntry("manifest.json");
+        var manifestEntry = FindEntry(zipArchive, "manifest.json");
         List<string> idEntries = [];
 
         if (manifestEntry != null)
         {
-            using var manifestStream = manifestEntry.Open();
+            using var manifestStream = manifestEntry.OpenEntryStream();
             using var manifestReader = new StreamReader(manifestStream, Encoding.UTF8);
             string content = manifestReader.ReadToEnd();
 
@@ -67,9 +69,10 @@ internal static class LottieExtractor
                 {
                     foreach (var entry in zipArchive.Entries)
                     {
-                        if (entry.FullName.StartsWith("animations"))
+                        var key = entry.Key?.Replace('\\', '/');
+                        if (!entry.IsDirectory && key != null && key.StartsWith("animations"))
                         {
-                            idEntries.Add(entry.FullName);
+                            idEntries.Add(key);
                         }
                     }
                 }
@@ -80,11 +83,11 @@ internal static class LottieExtractor
                     // I don't know if there are multiple animations
                     // But only support the first animation
                     var idEntry = $"{idEntries[0]}.json";
-                    var animationEntry = zipArchive.GetEntry(idEntry);
+                    var animationEntry = FindEntry(zipArchive, idEntry);
 
                     if (animationEntry != null)
                     {
-                        using var jsonStream = animationEntry.Open();
+                        using var jsonStream = animationEntry.OpenEntryStream();
                         using var jsonReader = new StreamReader(jsonStream, Encoding.UTF8);
                         return jsonReader.ReadToEnd();
                     }
@@ -93,5 +96,13 @@ internal static class LottieExtractor
         }
 
         return null;
+    }
+
+    private static ZipArchiveEntry FindEntry(ZipArchive archive, string key)
+    {
+        var normalized = key.Replace('\\', '/');
+        return archive.Entries.FirstOrDefault(e =>
+            !e.IsDirectory &&
+            string.Equals(e.Key?.Replace('\\', '/'), normalized, StringComparison.Ordinal));
     }
 }

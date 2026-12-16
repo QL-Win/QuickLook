@@ -17,9 +17,11 @@
 
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using PureSharpCompress.Archives.Zip;
+using PureSharpCompress.Readers;
+using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Text;
 
@@ -30,12 +32,13 @@ internal static class WgtParser
     public static WgtInfo Parse(string path)
     {
         using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var zipArchive = new ZipArchive(fileStream, ZipArchiveMode.Read);
-        var manifestEntry = zipArchive.GetEntry("manifest.json");
+        using var zipArchive = ZipArchive.Open(fileStream, new ReaderOptions());
+        var manifestEntry = zipArchive.Entries.FirstOrDefault(e =>
+            !e.IsDirectory && string.Equals(e.Key?.Replace('\\', '/'), "manifest.json", StringComparison.OrdinalIgnoreCase));
 
         if (manifestEntry != null)
         {
-            using var stream = manifestEntry.Open();
+            using var stream = manifestEntry.OpenEntryStream();
             using var reader = new StreamReader(stream, Encoding.UTF8);
             string content = reader.ReadToEnd();
             var dict = JsonConvert.DeserializeObject<Dictionary<string, object>>(content);

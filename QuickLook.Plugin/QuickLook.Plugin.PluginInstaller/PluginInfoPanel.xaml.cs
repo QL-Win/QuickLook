@@ -15,13 +15,17 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using PureSharpCompress.Archives;
+using PureSharpCompress.Archives.Zip;
+using PureSharpCompress.Common;
+using PureSharpCompress.Readers;
 using QuickLook.Common.ExtensionMethods;
 using QuickLook.Common.Plugin;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -94,7 +98,12 @@ public partial class PluginInfoPanel : UserControl
 
             try
             {
-                ZipFile.ExtractToDirectory(_path, targetFolder);
+                using var archive = ZipArchive.Open(_path, new ReaderOptions());
+                archive.WriteToDirectory(targetFolder, new ExtractionOptions
+                {
+                    ExtractFullPath = true,
+                    Overwrite = true,
+                });
             }
             catch (Exception ex)
             {
@@ -170,9 +179,13 @@ public partial class PluginInfoPanel : UserControl
 
         try
         {
-            using (var zip = ZipFile.Open(archive, ZipArchiveMode.Read))
+            using (var zip = ZipArchive.Open(archive, new ReaderOptions()))
             {
-                using (var s = zip?.GetEntry(entry)?.Open())
+                var normalizedEntry = entry.Replace('\\', '/');
+                var zipEntry = zip.Entries.FirstOrDefault(e =>
+                    !e.IsDirectory &&
+                    string.Equals(e.Key?.Replace('\\', '/'), normalizedEntry, StringComparison.OrdinalIgnoreCase));
+                using (var s = zipEntry?.OpenEntryStream())
                 {
                     s?.CopyTo(ms);
                 }

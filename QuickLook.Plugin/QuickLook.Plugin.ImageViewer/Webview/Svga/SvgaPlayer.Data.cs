@@ -16,9 +16,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using Com.Opensource.Svga;
+using PureSharpCompress.Compressors;
+using PureSharpCompress.Compressors.Deflate;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 
 namespace QuickLook.Plugin.ImageViewer.Webview.Svga;
 
@@ -136,15 +137,12 @@ public partial class SvgaPlayer
     /// </summary>
     private void InflateSvgaFile(Stream svgaFileBuffer)
     {
-        // The built-in DeflateStream in Microsoft .NET does not recognize the first two bytes of the file header. For SVGA, these two bytes are 78 9C, which is the default compression indicator for Deflate
-        // For more information, see https://stackoverflow.com/questions/17212964/net-zlib-inflate-with-net-4-5
-        // For Zlib file header, see https://stackoverflow.com/questions/9050260/what-does-a-zlib-header-look-like
-        svgaFileBuffer.Seek(2, SeekOrigin.Begin);
+        svgaFileBuffer.Seek(0, SeekOrigin.Begin);
 
-        using (var deflatedStream = new DeflateStream(svgaFileBuffer, CompressionMode.Decompress))
+        using (var zlibStream = new ZlibStream(svgaFileBuffer, CompressionMode.Decompress))
         {
             using var stream = new MemoryStream();
-            deflatedStream.CopyTo(stream);
+            zlibStream.CopyTo(stream);
             _inflatedBytes = stream.ToArray();
         }
     }

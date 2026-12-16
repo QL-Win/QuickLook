@@ -15,8 +15,9 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using PureSharpCompress.Compressors;
+using PureSharpCompress.Compressors.Deflate;
 using System.IO;
-using System.IO.Compression;
 using System.Text;
 
 namespace QuickLook.Plugin.ImageViewer.Webview.Tgs;
