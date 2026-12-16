@@ -15,12 +15,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using PureSharpCompress.Compressors;
+using PureSharpCompress.Compressors.Deflate;
 using QuickLook.Common.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -708,31 +709,11 @@ internal static class ContextMenuRegistration
     {
         using (var stream = new MemoryStream())
         {
-            stream.WriteByte(0x78);
-            stream.WriteByte(0x9C);
-            using (var deflate = new DeflateStream(stream, CompressionLevel.Fastest, true))
-                deflate.Write(raw, 0, raw.Length);
+            using (var zlib = new ZlibStream(stream, CompressionMode.Compress, CompressionLevel.BestSpeed))
+                zlib.Write(raw, 0, raw.Length);
 
-            var adler = Adler32(raw);
-            stream.WriteByte((byte)(adler >> 24));
-            stream.WriteByte((byte)(adler >> 16));
-            stream.WriteByte((byte)(adler >> 8));
-            stream.WriteByte((byte)adler);
             return stream.ToArray();
         }
-    }
-
-    static uint Adler32(byte[] data)
-    {
-        uint a = 1;
-        uint b = 0;
-        foreach (var value in data)
-        {
-            a = (a + value) % 65521;
-            b = (b + a) % 65521;
-        }
-
-        return (b << 16) | a;
     }
 
     static void WriteChunk(Stream stream, string type, byte[] data)

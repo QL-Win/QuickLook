@@ -53,6 +53,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="PureSharpCompress" Version="0.40.0">
+            <PrivateAssets>all</PrivateAssets>
+            <ExcludeAssets>runtime</ExcludeAssets>
+        </PackageReference>
         <PackageReference Include="QuickLook.Typography.OpenFont" Version="1.0.1" />
         <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26">
             <PrivateAssets>all</PrivateAssets>

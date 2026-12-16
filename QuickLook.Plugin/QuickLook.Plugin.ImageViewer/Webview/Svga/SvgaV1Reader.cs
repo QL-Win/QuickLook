@@ -15,9 +15,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using PureSharpCompress.Archives.Zip;
+using PureSharpCompress.Readers;
 using System;
 using System.IO;
-using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
@@ -40,11 +41,12 @@ internal static class SvgaV1Reader
     {
         svgaFileBuffer.Seek(0, SeekOrigin.Begin);
 
-        using var archive = new ZipArchive(svgaFileBuffer, ZipArchiveMode.Read, leaveOpen: true);
+        using var archive = ZipArchive.Open(svgaFileBuffer, new ReaderOptions { LeaveStreamOpen = true });
 
         foreach (var entry in archive.Entries)
         {
-            if (entry.Name.Equals("movie.spec", StringComparison.OrdinalIgnoreCase))
+            if (!entry.IsDirectory &&
+                Path.GetFileName(entry.Key).Equals("movie.spec", StringComparison.OrdinalIgnoreCase))
             {
                 return ReadEntryBytes(entry);
             }
@@ -52,7 +54,8 @@ internal static class SvgaV1Reader
 
         foreach (var entry in archive.Entries)
         {
-            if (entry.Name.EndsWith(".spec", StringComparison.OrdinalIgnoreCase))
+            if (!entry.IsDirectory &&
+                Path.GetFileName(entry.Key).EndsWith(".spec", StringComparison.OrdinalIgnoreCase))
             {
                 return ReadEntryBytes(entry);
             }
@@ -63,7 +66,7 @@ internal static class SvgaV1Reader
 
     private static byte[] ReadEntryBytes(ZipArchiveEntry entry)
     {
-        using var entryStream = entry.Open();
+        using var entryStream = entry.OpenEntryStream();
         using var memoryStream = new MemoryStream();
         entryStream.CopyTo(memoryStream);
         return memoryStream.ToArray();
