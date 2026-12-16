@@ -177,8 +177,6 @@ public partial class PdfViewerControl : UserControl, INotifyPropertyChanged, IDi
             return;
         }
 
-        _needsRenderOnLayout = false;
-
         Debug.WriteLine($"Re-rendering page {CurrentPage}");
 
         var pos = pagePanel.GetScrollPosition();
@@ -188,10 +186,13 @@ public partial class PdfViewerControl : UserControl, INotifyPropertyChanged, IDi
             || !TryGetRenderFactor(pageSize, out var factor, out var initializeZoomThresholds)
             || PdfDocumentWrapper.Render(CurrentPage, factor) is not { } image)
         {
-            // Clear stale image from a previously viewed page if rendering the current page fails
+            // Keep layout retry armed and clear any stale image from a previously viewed page
+            _needsRenderOnLayout = true;
             pagePanel.Source = null;
             return;
         }
+
+        _needsRenderOnLayout = false;
 
         if (initializeZoomThresholds)
         {
