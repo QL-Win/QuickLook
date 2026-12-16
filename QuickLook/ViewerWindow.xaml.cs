@@ -223,7 +223,7 @@ public partial class ViewerWindow : Window
         source.AddHook(_windowHook);
     }
 
-    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
         const int WM_NCHITTEST = 0x0084;
         const int WM_DPICHANGED = 0x02E0;
@@ -234,7 +234,7 @@ public partial class ViewerWindow : Window
             // Mouse position (screen, physical pixels) is packed into lParam as two signed 16-bit
             // halves. Decode them with plain int math and sign extension. Note: do NOT use
             // lParam.ToInt32() here - on 64-bit, a negative screen coordinate (monitor above/left
-            // of the primary) makes Windows sign-extend lParam's high 32 bits, and IntPtr.ToInt32
+            // of the primary) makes Windows sign-extend lParam's high 32 bits, and nint.ToInt32
             // (conv.u8 then conv.ovf.i4) then overflows. ToInt64 + unchecked low-32-bit cast is safe.
             int v = unchecked((int)lParam.ToInt64());
             int lo = v & 0xFFFF;
@@ -251,15 +251,15 @@ public partial class ViewerWindow : Window
             bool bottom = my >= r.Bottom - border;
 
             handled = true;
-            if (top && left) return new IntPtr(13);
-            if (top && right) return new IntPtr(14);
-            if (bottom && left) return new IntPtr(16);
-            if (bottom && right) return new IntPtr(17);
-            if (left) return new IntPtr(10);
-            if (right) return new IntPtr(11);
-            if (top) return new IntPtr(12);
-            if (bottom) return new IntPtr(15);
-            return new IntPtr(1);
+            if (top && left) return 13;
+            if (top && right) return 14;
+            if (bottom && left) return 16;
+            if (bottom && right) return 17;
+            if (left) return 10;
+            if (right) return 11;
+            if (top) return 12;
+            if (bottom) return 15;
+            return 1;
         }
 
         if (msg == WM_DPICHANGED && lParam != IntPtr.Zero)
@@ -574,7 +574,7 @@ public partial class ViewerWindow : Window
             return;
 
         ReleaseCapture();
-        SendMessage(hwnd, WM_NCLBUTTONDOWN, new IntPtr(HTCAPTION), IntPtr.Zero);
+        SendMessage(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, IntPtr.Zero);
     }
 
     private const int WM_NCLBUTTONDOWN = 0x00A1;
@@ -584,7 +584,7 @@ public partial class ViewerWindow : Window
     private static extern bool ReleaseCapture();
 
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
-    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+    private static extern nint SendMessage(nint hWnd, int msg, nint wParam, nint lParam);
 
     private void AutoHideCaptionContainer(object sender, EventArgs e)
     {
