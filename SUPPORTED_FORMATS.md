@@ -289,6 +289,7 @@ Update not completed yet...
 ### Mail files
 - `.eml` (Email message)
 - `.msg` (Outlook message)
+- `.wdseml` (Thunderbird Windows Search message)
 
 ### Thumbnail/Design files
 - `.cdr` (CorelDRAW project file)
