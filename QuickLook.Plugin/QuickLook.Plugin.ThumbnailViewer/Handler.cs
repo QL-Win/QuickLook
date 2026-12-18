@@ -25,7 +25,7 @@ internal static class Handler
 {
     public static void Prepare(string path, ContextObject context)
     {
-        (Path.GetExtension(path).ToLower() switch
+        (Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".cdr" => new CdrProvider(),
             ".fig" => new FigProvidor(),
@@ -41,7 +41,7 @@ internal static class Handler
 
     public static Stream ViewImage(string path)
     {
-        return (Path.GetExtension(path).ToLower() switch
+        return (Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".cdr" => new CdrProvider(),
             ".fig" => new FigProvidor(),

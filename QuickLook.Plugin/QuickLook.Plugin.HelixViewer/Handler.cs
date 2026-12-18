@@ -26,7 +26,7 @@ internal static class Handler
 {
     public static bool CanHandle(string path)
     {
-        var ext = Path.GetExtension(path).ToLower();
+        var ext = Path.GetExtension(path).ToLowerInvariant();
 
         // Simple solution to doubts
         if (ext == ".obj")
@@ -60,8 +60,9 @@ internal static class Handler
 #endif
         else
         {
-            // Assume other formats are supported
-            return true;
+            return ext is ".stl" or ".3ds" or ".lwo" or ".ply" // HelixToolkit
+                or ".fbx" or ".3mf" or ".blend" or ".glb" or ".gltf" or ".dae" // Assimp
+                or ".pcd"; // Point Cloud Data
         }
 
         return false;

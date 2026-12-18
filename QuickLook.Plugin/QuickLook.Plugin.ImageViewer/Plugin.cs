@@ -24,7 +24,6 @@ using QuickLook.Plugin.ImageViewer.Webview;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 
@@ -124,7 +123,8 @@ public sealed partial class Plugin : IViewer, IMoreMenu
 
     public bool CanHandle(string path)
     {
-        if (WebHandler.TryCanHandle(path))
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        if (WebHandler.TryCanHandle(path, extension))
             return true;
 
         if (Directory.Exists(path))
@@ -135,11 +135,11 @@ public sealed partial class Plugin : IViewer, IMoreMenu
 
         // Disabled due mishandling text file types e.g., "*.config".
         // Only check extension for well known image and animated image types.
-        if (WellKnownExtensions.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
+        if (WellKnownExtensions.Contains(extension))
             return true;
 
         // For files without extensions, check magic numbers for common image formats
-        if (!Path.HasExtension(path))
+        if (string.IsNullOrEmpty(extension))
         {
             return IsImageByMagicNumber(path);
         }
@@ -248,7 +248,8 @@ public sealed partial class Plugin : IViewer, IMoreMenu
     {
         _currentPath = path;
 
-        if (WebHandler.TryView(path, context, _metaWeb, out _ipWeb))
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        if (WebHandler.TryView(path, extension, context, _metaWeb, out _ipWeb))
             return;
 
         _ip = new ImagePanel(context, _meta);
@@ -262,7 +263,7 @@ public sealed partial class Plugin : IViewer, IMoreMenu
         _ip.ImageUriSource = ImageHelper.FilePathToFileUrl(path);
 
         // Load the custom cursor into the preview panel
-        if (new[] { ".cur", ".ani" }.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
+        if (extension is ".cur" or ".ani")
         {
             _ip.Cursor = CursorProvider.GetCursor(path) ?? Cursors.Arrow;
         }

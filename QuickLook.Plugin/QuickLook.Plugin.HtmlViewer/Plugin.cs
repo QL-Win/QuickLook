@@ -20,7 +20,6 @@ using QuickLook.Common.Plugin.MoreMenu;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -28,9 +27,6 @@ namespace QuickLook.Plugin.HtmlViewer;
 
 public sealed partial class Plugin : IViewer, IMoreMenu
 {
-    private static readonly string[] _extensions = [".mht", ".mhtml", ".htm", ".html"];
-    private static readonly string[] _supportedProtocols = ["http", "https"];
-
     private WebpagePanel _panel;
     private string _currentPath;
 
@@ -44,10 +40,12 @@ public sealed partial class Plugin : IViewer, IMoreMenu
 
     public bool CanHandle(string path)
     {
-        return !Directory.Exists(path) && (_extensions.Any(path.ToLower().EndsWith) ||
-                                           path.ToLower().EndsWith(".url") &&
-                                           _supportedProtocols.Contains(Helper.GetUrlPath(path).Split(':')[0]
-                                               .ToLower()));
+        if (Directory.Exists(path))
+            return false;
+
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        return extension is ".mht" or ".mhtml" or ".htm" or ".html"
+            || (extension == ".url" && Helper.GetUrlPath(path).Split(':')[0].ToLowerInvariant() is "http" or "https");
     }
 
     public void Prepare(string path, ContextObject context)
@@ -62,7 +60,7 @@ public sealed partial class Plugin : IViewer, IMoreMenu
         context.ViewerContent = _panel;
         context.Title = Path.IsPathRooted(path) ? Path.GetFileName(path) : path;
 
-        if (path.ToLower().EndsWith(".url"))
+        if (path.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
             path = Helper.GetUrlPath(path);
         _panel.FallbackPath = Path.GetDirectoryName(path); // Reserve opportunities for requesting exceeds MAX_PATH (260) limitation
         _panel.NavigateToFile(path);

@@ -18,9 +18,7 @@
 using QuickLook.Common.Plugin;
 using QuickLook.Plugin.ImageViewer;
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -29,18 +27,6 @@ namespace QuickLook.Plugin.ThumbnailViewer;
 
 public sealed class Plugin : IViewer
 {
-    private static readonly HashSet<string> WellKnownExtensions = new(
-    [
-        ".cdr", // CorelDraw
-        ".fig", // Figma
-        ".kra", // Krita
-        ".pdn", // Paint.NET
-        ".pip", ".pix", // Pixso
-        ".sketch", // Sketch
-        ".xd", // AdobeXD
-        ".xmind", // XMind
-    ]);
-
     private ImagePanel _ip;
 
     public int Priority => 0;
@@ -51,7 +37,9 @@ public sealed class Plugin : IViewer
 
     public bool CanHandle(string path)
     {
-        return !Directory.Exists(path) && WellKnownExtensions.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase));
+        return !Directory.Exists(path)
+            && Path.GetExtension(path).ToLowerInvariant() is
+                ".cdr" or ".fig" or ".kra" or ".pdn" or ".pip" or ".pix" or ".sketch" or ".xd" or ".xmind";
     }
 
     public void Prepare(string path, ContextObject context)

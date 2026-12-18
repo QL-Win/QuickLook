@@ -23,7 +23,7 @@ public static class AppxParser
 {
     public static AppxInfo Parse(string path)
     {
-        bool isBundle = Path.GetExtension(path).ToLower() switch
+        bool isBundle = Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".msixbundle" or ".appxbundle" => true,
             _ => false,

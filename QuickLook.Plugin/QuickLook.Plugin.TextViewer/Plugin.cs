@@ -31,11 +31,6 @@ namespace QuickLook.Plugin.TextViewer;
 
 public partial class Plugin : IViewer, IMoreMenu
 {
-    private static readonly HashSet<string> WellKnownExtensions =
-    [
-        ".txt", ".rtf",
-    ];
-
     private TextViewerPanel _tvp;
     private string _currentPath;
 
@@ -52,10 +47,8 @@ public partial class Plugin : IViewer, IMoreMenu
         if (Directory.Exists(path))
             return false;
 
-        if (WellKnownExtensions.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
-            return true;
-
-        if (FormatDetector.SupportedExtensions.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        if (extension is ".txt" or ".rtf" || FormatDetector.SupportedExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
             return true;
 
         // Read the first 16KB, check if we can get something

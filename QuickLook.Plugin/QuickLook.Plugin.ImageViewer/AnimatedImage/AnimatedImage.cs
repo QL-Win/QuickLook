@@ -53,7 +53,7 @@ public class AnimatedImage : Image, IDisposable
 
     private static AnimationProvider InitAnimationProvider(Uri path, MetaProvider meta, ContextObject contextObject)
     {
-        var ext = Path.GetExtension(path.LocalPath).ToLower();
+        var ext = Path.GetExtension(path.LocalPath).ToLowerInvariant();
         var type = Providers.First(p => p.Key.Contains(ext) || p.Key.Contains("*")).Value;
 
         var provider = type.CreateInstance<AnimationProvider>(path, meta, contextObject);

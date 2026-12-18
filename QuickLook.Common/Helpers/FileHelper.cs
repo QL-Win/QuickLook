@@ -19,7 +19,6 @@ using Microsoft.Win32.SafeHandles;
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -30,10 +29,8 @@ public static class FileHelper
     public static bool IsExecutable(string path, out string appFriendlyName)
     {
         appFriendlyName = string.Empty;
-        var ext = Path.GetExtension(path).ToLower();
-        var isExe = new[] { ".cmd", ".bat", ".pif", ".scf", ".exe", ".com", ".scr" }.Contains(ext.ToLower());
-
-        if (!isExe)
+        if (Path.GetExtension(path).ToLowerInvariant() is not (
+            ".cmd" or ".bat" or ".pif" or ".scf" or ".exe" or ".com" or ".scr"))
             return false;
 
         appFriendlyName = FileVersionInfo.GetVersionInfo(path).FileDescription;

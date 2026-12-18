@@ -19,7 +19,6 @@ using QuickLook.Common.Helpers;
 using QuickLook.Common.Plugin;
 using System;
 using System.IO;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using UnblockZoneIdentifier;
@@ -28,14 +27,6 @@ namespace QuickLook.Plugin.OfficeViewer;
 
 public sealed class Plugin : IViewer
 {
-    private static readonly string[] Extensions =
-    [
-        ".doc", ".docx", ".docm", ".odt",
-        ".xls", ".xlsx", ".xlsm", ".xlsb", ".ods",
-        ".ppt", ".pptx", ".odp",
-        ".vsd", ".vsdx",
-    ];
-
     private PreviewPanel _panel;
 
     public int Priority => -1;
@@ -49,10 +40,15 @@ public sealed class Plugin : IViewer
         if (Directory.Exists(path))
             return false;
 
-        if (!Extensions.Any(path.ToLower().EndsWith))
+        var extension = Path.GetExtension(path);
+        if (extension.ToLowerInvariant() is not (
+            ".doc" or ".docx" or ".docm" or ".odt"
+            or ".xls" or ".xlsx" or ".xlsm" or ".xlsb" or ".ods"
+            or ".ppt" or ".pptx" or ".odp"
+            or ".vsd" or ".vsdx"))
             return false;
 
-        var previewHandler = ShellExRegister.GetPreviewHandlerGUID(Path.GetExtension(path));
+        var previewHandler = ShellExRegister.GetPreviewHandlerGUID(extension);
         if (previewHandler == Guid.Empty)
             return false;
 
