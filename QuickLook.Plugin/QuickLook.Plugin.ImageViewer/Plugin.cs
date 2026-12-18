@@ -123,12 +123,12 @@ public sealed partial class Plugin : IViewer, IMoreMenu
 
     public bool CanHandle(string path)
     {
+        if (Directory.Exists(path))
+            return false;
+
         var extension = Path.GetExtension(path).ToLowerInvariant();
         if (WebHandler.TryCanHandle(path, extension))
             return true;
-
-        if (Directory.Exists(path))
-            return false;
 
         if (AmbiguousExtensionHelper.IsAmbiguousExtension(path))
             return AmbiguousExtensionHelper.GetRoute(path) == AmbiguousExtensionHelper.Route.Image;
