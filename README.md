@@ -62,31 +62,37 @@
 <!-- Quick Navigation with Icons -->
 <table>
   <tr>
-    <td align="center" width="20%">
+    <td align="center" width="16.66%">
       <a href="#-the-problem">
         <img src="https://github.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/blob/master/Emojis/Objects/Light%20Bulb.png?raw=true" width="30"><br>
         <b>The Problem</b>
       </a>
     </td>
-    <td align="center" width="20%">
+    <td align="center" width="16.66%">
       <a href="#-superpowers">
         <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Travel%20and%20places/Rocket.png" width="30"><br>
         <b>Superpowers</b>
       </a>
     </td>
-    <td align="center" width="20%">
+    <td align="center" width="16.66%">
       <a href="#-get-started">
         <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Package.png" width="30"><br>
         <b>Get Started</b>
       </a>
     </td>
-    <td align="center" width="20%">
+    <td align="center" width="16.66%">
       <a href="#-extend">
         <img src="https://github.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/blob/master/Emojis/Activities/Puzzle%20Piece.png?raw=true" width="30"><br>
         <b>Extend</b>
       </a>
     </td>
-    <td align="center" width="20%">
+    <td align="center" width="16.66%">
+      <a href="https://github.com/QL-Win/QuickLook/wiki/Available-Plugins">
+        <img src="https://github.githubassets.com/images/icons/emoji/unicode/1f9e9.png" width="30"><br>
+        <b>Plugins</b>
+      </a>
+    </td>
+    <td align="center" width="16.66%">
       <a href="#-community">
         <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Beating%20Heart.png" width="30"><br>
         <b>Community</b>
@@ -191,7 +197,7 @@ Images, videos, documents, code
 
 **3D models**, archives, fonts
 
-Extensible with plugins
+Extensible with [60+ community plugins](https://github.com/QL-Win/QuickLook/wiki/Available-Plugins)
 
 </td>
 </tr>
@@ -513,6 +519,12 @@ flowchart TB
 
 <br>
 
+👉 **[Browse all 60+ plugins in the Wiki »](https://github.com/QL-Win/QuickLook/wiki/Available-Plugins)**
+
+<br>
+
+**Featured Plugins** *(a small selection — the full catalog lives in the [Wiki](https://github.com/QL-Win/QuickLook/wiki/Available-Plugins))*
+
 <!-- Featured Plugins Grid -->
 <table align="center">
 <tr>
@@ -568,21 +580,21 @@ Modern, fast, feature-rich
 
 <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Printer.png" width="80">
 
-### **PostScriptViewer**
+### **PDLViewer**
 
-Preview `.ps` and `.eps` files
+Preview `.ai`, `.ps`, `.eps` and XPS files
 
 Perfect for designers
 
 <br>
 
 ```
+✅ PostScript-based formats
 ✅ Vector rendering
-✅ High quality output
-✅ Professional formats
+✅ XPS / OpenXPS support
 ```
 
-<a href="https://github.com/QL-Win/QuickLook.Plugin.PostScriptViewer/releases">
+<a href="https://github.com/emako/QuickLook.Plugin.PDLViewer/releases/tag/1">
   <img src="https://img.shields.io/badge/Download-Plugin-3DA639?style=for-the-badge" alt="Download">
 </a>
 
@@ -673,12 +685,7 @@ You should find several folders. Remove the one you do not want to use.
 
 <br>
 
-<a href="https://github.com/QL-Win/QuickLook/wiki/Available-Plugins">
-  <img src="https://img.shields.io/badge/🔍_Browse_All_Plugins-white?style=for-the-badge" alt="Browse Plugins">
-</a>
-<a href="https://github.com/QL-Win/QuickLook/wiki/Available-Plugins#how-to-install-or-upgrade-a-plugin">
-  <img src="https://img.shields.io/badge/📖_Installation_Guide-white?style=for-the-badge" alt="Installation Guide">
-</a>
+**[🔍 Browse All 60+ Plugins »](https://github.com/QL-Win/QuickLook/wiki/Available-Plugins)** &nbsp;•&nbsp; **[📖 Installation Guide »](https://github.com/QL-Win/QuickLook/wiki/Available-Plugins#how-to-install-or-upgrade-a-plugin)**
 
 </div>
 
