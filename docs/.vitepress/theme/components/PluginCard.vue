@@ -112,6 +112,17 @@
       delay: ".3s",
       icon: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
     },
+    {
+      name: "Photo EXIF Preview",
+      author: "Chenghao999",
+      desc: "Photo and camera RAW preview (Sony ARW / A7 V first) with a complete EXIF panel. English and Simplified Chinese UI.",
+      c1: "#0ea5e9",
+      c2: "#38bdf8",
+      exts: [".arw", ".cr2", ".cr3", ".nef", ".dng", ".heic"],
+      url: "https://github.com/Chenghao999/quicklook-photo-exif-preview",
+      delay: ".35s",
+      icon: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+    },
   ];
   onMounted(() => {
     const obs = new IntersectionObserver(
