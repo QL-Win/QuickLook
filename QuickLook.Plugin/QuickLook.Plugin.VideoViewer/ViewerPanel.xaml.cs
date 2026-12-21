@@ -18,6 +18,7 @@
 using QuickLook.Common.Annotations;
 using QuickLook.Common.Helpers;
 using QuickLook.Common.Plugin;
+using QuickLook.LAVFilters;
 using QuickLook.MediaInfo;
 using QuickLook.MediaInfo.Core;
 using QuickLook.Plugin.VideoViewer.AudioTrack;
@@ -70,8 +71,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
 
         _context = context;
 
-        mediaElement.MediaUriPlayer.LAVFilterDirectory =
-            IntPtr.Size == 8 ? @"LAVFilters-x64\" : @"LAVFilters-x86\";
+        mediaElement.MediaUriPlayer.LAVFilterDirectory = LAVFiltersPaths.Current;
 
         //ShowViedoControlContainer(null, null);
         viewerPanel.PreviewMouseMove += ShowViedoControlContainer;
