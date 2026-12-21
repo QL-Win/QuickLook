@@ -331,7 +331,7 @@ public partial class ViewerWindow
                 if (SettingHelper.Get("FocusWindowOnOpen", false))
                     Activate();
             }), DispatcherPriority.Render);
-            if (!SettingHelper.Get("ShowWindowTransition", true, "QuickLook"))
+            if (!SettingHelper.Get("ShowWindowTransition", false, "QuickLook"))
                 this.ShowWithoutTransition();
             else
                 Show();
