@@ -432,7 +432,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     {
         buttonHardwareAcceleration.ToolTip = UseHardwareAcceleration
             ? TranslationHelper.Get("BTN_HardwareAcceleration_Hardware", _translationFile,
-                failsafe: "Hardware decoding is on (click to switch to software)")
+                failsafe: "Hardware decoding is on (click to switch to software, automatically falls back to software decoding if unsupported)")
             : TranslationHelper.Get("BTN_HardwareAcceleration_Software", _translationFile,
                 failsafe: "Software decoding is on (click to switch to hardware)");
     }
