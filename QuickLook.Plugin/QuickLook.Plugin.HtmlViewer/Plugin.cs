@@ -60,10 +60,7 @@ public sealed partial class Plugin : IViewer, IMoreMenu
         context.ViewerContent = _panel;
         context.Title = Path.IsPathRooted(path) ? Path.GetFileName(path) : path;
 
-        if (path.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
-            path = Helper.GetUrlPath(path);
-        _panel.FallbackPath = Path.GetDirectoryName(path); // Reserve opportunities for requesting exceeds MAX_PATH (260) limitation
-        _panel.NavigateToFile(path);
+        _panel.PreviewFile(path);
         _panel.Dispatcher.Invoke(() => { context.IsBusy = false; }, DispatcherPriority.Loaded);
     }
 

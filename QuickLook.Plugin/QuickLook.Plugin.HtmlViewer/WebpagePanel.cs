@@ -36,6 +36,8 @@ public class WebpagePanel : UserControl
     protected string _fallbackPath;
     protected WebView2 _webView;
 
+    private bool _isHtmlFilePreview;
+
     public string FallbackPath
     {
         get => _fallbackPath;
@@ -87,6 +89,19 @@ public class WebpagePanel : UserControl
         Content = _webView;
     }
 
+    // Other plugins use NavigateToFile directly, including MailViewer for extracted HTML.
+    internal void PreviewFile(string path)
+    {
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        _isHtmlFilePreview = extension is ".htm" or ".html";
+
+        if (extension == ".url")
+            path = Helper.GetUrlPath(path);
+
+        FallbackPath = Path.GetDirectoryName(path);
+        NavigateToFile(path);
+    }
+
     public void NavigateToFile(string path)
     {
         try
@@ -127,6 +142,10 @@ public class WebpagePanel : UserControl
         var newUri = new Uri(e.Uri);
         if (newUri == _currentUri) return;
         e.Cancel = true;
+
+        // Meta refresh and script navigation can fire as soon as a local HTML preview loads.
+        if (_isHtmlFilePreview && !e.IsUserInitiated)
+            return;
 
         // Open in default browser
         try
