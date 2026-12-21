@@ -212,6 +212,21 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </Button>
+                <ComboBox x:Name="playbackSpeedComboBox"
+                          Width="68"
+                          Height="22"
+                          MinWidth="0"
+                          MinHeight="0"
+                          Margin="6,0,0,0"
+                          Padding="6,0,0,0"
+                          VerticalAlignment="Center"
+                          VerticalContentAlignment="Center"
+                          DockPanel.Dock="Left"
+                          FontSize="11"
+                          FontWeight="SemiBold"
+                          ItemStringFormat="{}{0:0.##}×"
+                          TextBlock.TextAlignment="Center"
+                          Visibility="{Binding HasVideo, ElementName=viewerPanel, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 <Button x:Name="buttonMute"
                         DockPanel.Dock="Right"
                         ToolTip="Volume">

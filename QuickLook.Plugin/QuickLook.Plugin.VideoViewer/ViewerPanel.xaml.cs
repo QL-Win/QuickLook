@@ -33,6 +33,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -90,12 +91,18 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         buttonPlayPause.ToolTip = TranslationHelper.Get("BTN_PlayPause", _translationFile, failsafe: "Play/Pause");
         buttonLoop.ToolTip = TranslationHelper.Get("BTN_Loop", _translationFile, failsafe: "Loop");
         UpdateHardwareAccelerationToolTip();
+        playbackSpeedComboBox.ToolTip = TranslationHelper.Get("BTN_PlaybackSpeed", _translationFile, failsafe: "Playback speed");
         buttonMute.ToolTip = TranslationHelper.Get("BTN_Volume", _translationFile, failsafe: "Volume");
         buttonTime.ToolTip = TranslationHelper.Get("BTN_Time", _translationFile, failsafe: "Time Elapsed/Remaining");
 
         buttonPlayPause.Click += TogglePlayPause;
         buttonLoop.Click += ToggleShouldLoop;
         buttonHardwareAcceleration.Click += ToggleHardwareAcceleration;
+        playbackSpeedComboBox.SetValue(Popup.PlacementProperty, PlacementMode.Top);
+        playbackSpeedComboBox.ItemsSource = new[] { 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2 };
+        playbackSpeedComboBox.SelectedItem = mediaElement.SpeedRatio;
+        playbackSpeedComboBox.SelectionChanged += PlaybackSpeedChanged;
+        playbackSpeedComboBox.DropDownClosed += AutoHideViedoControlContainer;
         buttonTime.Click += (_, _) => buttonTime.Tag = (string)buttonTime.Tag == "Time" ? "Length" : "Time";
         buttonMute.Click += (_, _) => volumeSliderLayer.Visibility = Visibility.Visible;
         volumeSliderLayer.MouseDown += (_, _) => volumeSliderLayer.Visibility = Visibility.Collapsed;
@@ -110,7 +117,14 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
             if (_wasPlaying) mediaElement.Play();
         };
 
-        PreviewMouseWheel += (_, e) => ChangeVolume(e.Delta / 120d * 0.04d);
+        PreviewMouseWheel += (_, e) =>
+        {
+            if (playbackSpeedComboBox.IsDropDownOpen)
+                return;
+
+            ChangeVolume(e.Delta / 120d * 0.04d);
+            e.Handled = true;
+        };
     }
 
     private partial void LoadAndInsertGlassLayer();
@@ -221,6 +235,8 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
             return;
 
         HasVideo = mediaElement.HasVideo;
+        if (HasVideo && mediaElement.SpeedRatio != 1d)
+            SyncPlaybackSpeed();
 
         _context.IsBusy = false;
     }
@@ -271,7 +287,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         if (!HasVideo)
             return;
 
-        if (videoControlContainer.IsMouseOver)
+        if (videoControlContainer.IsMouseOver || playbackSpeedComboBox.IsDropDownOpen)
             return;
 
         var hide = (Storyboard)videoControlContainer.FindResource("HideControlStoryboard");
@@ -418,6 +434,34 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     private void ToggleShouldLoop(object sender, EventArgs e)
     {
         ShouldLoop = !ShouldLoop;
+    }
+
+    private void PlaybackSpeedChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (mediaElement == null || playbackSpeedComboBox.SelectedItem is not double rate || rate == mediaElement.SpeedRatio)
+            return;
+
+        mediaElement.SpeedRatio = rate;
+        SyncPlaybackSpeed();
+    }
+
+    private void SyncPlaybackSpeed()
+    {
+        // WPFMediaKit queues SetRate without checking its result. Read back on the same queue.
+        var player = mediaElement.MediaUriPlayer;
+        var requested = mediaElement.SpeedRatio;
+        player.Dispatcher.BeginInvoke(() =>
+        {
+            var actual = player.SpeedRatio;
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (mediaElement == null || mediaElement.SpeedRatio != requested)
+                    return;
+
+                mediaElement.SpeedRatio = playbackSpeedComboBox.Items.Contains(actual) ? actual : 1d;
+                playbackSpeedComboBox.SelectedItem = mediaElement.SpeedRatio;
+            });
+        });
     }
 
     private void ToggleHardwareAcceleration(object sender, EventArgs e)
