@@ -348,11 +348,22 @@ public static class WindowHelper
     public static void ShowWithoutTransition(this Window window)
     {
         var hwnd = new WindowInteropHelper(window).EnsureHandleSafe();
-        var disabled = 1;
-        Dwmapi.DwmSetWindowAttribute(hwnd, (uint)Dwmapi.WindowAttribute.TransitionsForceDisabled, ref disabled, Marshal.SizeOf(typeof(int)));
-        window.Show();
-        var enabled = 0;
-        Dwmapi.DwmSetWindowAttribute(hwnd, (uint)Dwmapi.WindowAttribute.TransitionsForceDisabled, ref enabled, Marshal.SizeOf(typeof(int)));
+
+        SetTransitionsEnabled(hwnd, false);
+        try
+        {
+            window.Show();
+        }
+        finally
+        {
+            SetTransitionsEnabled(hwnd, true);
+        }
+
+        static void SetTransitionsEnabled(nint hwnd, bool enabled)
+        {
+            var disabled = enabled ? 0 : 1;
+            Dwmapi.DwmSetWindowAttribute(hwnd, (uint)Dwmapi.WindowAttribute.TransitionsForceDisabled, ref disabled, sizeof(int));
+        }
     }
 
     public static void SetWindowCorner(Window window, Dwmapi.WindowCornerStyle style)
