@@ -536,11 +536,24 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         if (Math.Abs(rotation) > 0.1d)
             mediaElement.LayoutTransform = new RotateTransform(rotation, 0.5d, 0.5d);
 
+        mediaElement.MediaUriPlayer.UseSoftwareRgb32 = NeedsSoftwareRgb32(info);
         mediaElement.Source = new Uri(path);
         // old plugin use an int-typed "Volume" config key ranged from 0 to 100. Let's use a new one here.
         LinearVolume = Math.Max(0d, Math.Min(1d, SettingHelper.Get("VolumeDouble", 1d, "QuickLook.Plugin.VideoViewer")));
 
         mediaElement.Play();
+    }
+
+    private static bool NeedsSoftwareRgb32(MediaInfoNative info)
+    {
+        // Let LAV expand limited-range YUV before EVR, regardless of codec or bit depth (#2121).
+        if (info?.Get(StreamKind.Video, 0, "colour_range") != "Limited" ||
+            info.Get(StreamKind.Video, 0, "ColorSpace") != "YUV")
+            return false;
+
+        // Preserve HDR for the renderer, including streams that signal it only via the transfer function.
+        return string.IsNullOrEmpty(info.Get(StreamKind.Video, 0, "HDR_Format")) &&
+               info.Get(StreamKind.Video, 0, "transfer_characteristics") is not ("PQ" or "HLG");
     }
 
     [NotifyPropertyChangedInvocator]
