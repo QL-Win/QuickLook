@@ -53,6 +53,11 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Reference Include="System.IO.Compression" />
+        <PackageReference Include="Newtonsoft.Json" Version="13.0.4">
+            <PrivateAssets>all</PrivateAssets>
+            <ExcludeAssets>runtime</ExcludeAssets>
+        </PackageReference>
         <PackageReference Include="PureSharpCompress" Version="0.40.0">
             <PrivateAssets>all</PrivateAssets>
             <ExcludeAssets>runtime</ExcludeAssets>

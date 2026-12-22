@@ -35,6 +35,7 @@ internal static class Handler
             ".sketch" => new SketchProvidor(),
             ".xd" => new XdProvidor(),
             ".xmind" => new XmindProvidor(),
+            string ext when CraftProvider.Supports(ext) => new CraftProvider(),
             _ => (AbstractProvidor)null,
         })?.Prepare(path, context);
     }
@@ -51,6 +52,7 @@ internal static class Handler
             ".sketch" => new SketchProvidor(),
             ".xd" => new XdProvidor(),
             ".xmind" => new XmindProvidor(),
+            string ext when CraftProvider.Supports(ext) => new CraftProvider(),
             _ => (AbstractProvidor)null,
         })?.ViewImage(path);
     }
