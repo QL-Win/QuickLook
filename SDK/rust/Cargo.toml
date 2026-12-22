@@ -11,4 +11,8 @@ readme = "../README.md"
 keywords = ["quicklook", "preview", "file-manager", "windows"]
 categories = ["api-bindings", "os::windows-apis"]
 
+[[bin]]
+name = "quicklook-cli"
+path = "src/cli.rs"
+
 [dependencies]

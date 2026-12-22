@@ -746,7 +746,15 @@ pub(crate) fn launch(path: &Path) -> Result<()> {
         return Err(not_installed());
     }
 
-    std::process::Command::new(exe).arg(path).arg("/autorun").spawn().map_err(Error::io)?;
+    // A GUI process must not keep a command-line client's output pipes open.
+    std::process::Command::new(exe)
+        .arg(path)
+        .arg("/autorun")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(Error::io)?;
     Ok(())
 }
 

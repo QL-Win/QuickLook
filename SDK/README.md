@@ -10,8 +10,34 @@ Everything under `sdk/` is licensed under [0BSD](LICENSE), independently of Quic
 | C++ | [`cpp/include/quicklook.hpp`](cpp/include/quicklook.hpp) | Header-only wrapper of the C library | C++17 |
 | C# | [`dotnet/QuickLook.Sdk`](dotnet/QuickLook.Sdk) | NuGet package `QuickLook.Sdk`, no dependencies, AOT compatible | .NET Standard 2.0 or .NET 8 |
 | Rust | [`rust`](rust) | Crate `quicklook-win`, no dependencies | Rust 1.70 |
+| Command line | [`quicklook-cli`](rust/src/cli.rs) | Standalone Windows executable built from the Rust crate | Rust 1.70 to build |
 
 Other languages can load `QuickLookSDK.dll`, or talk to the pipe directly: it is line-delimited JSON over a named pipe, and the [protocol appendix](protocol/PROTOCOL.md#appendix-examples) has PowerShell and Python examples.
+
+## Command line
+
+Build from the repository root with `cargo build --release --manifest-path SDK/rust/Cargo.toml --bin quicklook-cli`. The executable is in `SDK/rust/target/release/` when using the default Cargo target directory.
+
+```powershell
+quicklook-cli.exe toggle "C:\Photos\cat.jpg" --launch
+quicklook-cli.exe switch "C:\Photos\dog.jpg" --from "C:\Photos\cat.jpg"
+quicklook-cli.exe state
+quicklook-cli.exe close
+```
+
+Pass absolute paths as separate arguments. Each invocation creates its own connection and exits after receiving the result.
+
+| Command | Effect |
+| --- | --- |
+| `toggle PATH [--launch [EXE]]` | Toggle the preview. Only `--launch` allows starting QuickLook. An optional absolute `QuickLook.exe` path overrides registry and common installation paths when starting it. |
+| `open PATH` | Show the item even if it is already visible. |
+| `switch PATH [--from PREVIOUS_PATH]` | Change an open preview. On protocol 2, `--from` checks the previous path first and returns `ignored` on mismatch. This check and the switch are separate requests. |
+| `close`, `reload`, `fullscreen`, `pin` | Act on the current preview. |
+| `state` | Print JSON with `visible`, `owned` and `path` on protocol 2. A new connection does not own an earlier invocation's preview. |
+
+On success the exit code is 0. Commands other than `state` print one result word such as `opened`, `unchanged`, `closed`, `ignored`, or `launched`. A launch confirms process creation only. Protocol 1 reports `sent` and cannot check `--from` or provide state. Use a persistent SDK client if you need ownership and close events.
+
+Errors go to stderr. Exit code 2 means invalid arguments, 3 means QuickLook is unavailable, and 1 covers other failures. Use `quicklook-cli --help` for syntax.
 
 ## Wiring it into a file manager
 
