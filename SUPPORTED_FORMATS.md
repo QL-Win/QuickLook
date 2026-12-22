@@ -192,6 +192,7 @@ Update not completed yet...
 - `.raf` (Fujifilm RAW image)
 - `.raw` (Generic RAW image)
 - `.rw2`, `.rwl`, `.rwz` (Panasonic/Leica RAW image)
+- `.slddrw` (SOLIDWORKS drawing, requires WebView2)
 - `.sr2`, `.srf`, `.srw` (Sony RAW image)
 - `.svg`, `.svgz` (Scalable Vector Graphics)
 - `.svga` (SVGA animation)
@@ -289,14 +290,21 @@ Update not completed yet...
 ### Mail files
 - `.eml` (Email message)
 - `.msg` (Outlook message)
+- `.wdseml` (Thunderbird Windows Search message)
 
 ### Thumbnail/Design files
 - `.cdr` (CorelDRAW project file)
+- `.designcraft`, `.dcdoc` (DesignCraft document, requires an embedded preview)
 - `.fig` (Figma project file)
+- `.figcraft` (FigCraft project file, requires an embedded preview)
 - `.kra` (Krita project file)
+- `.pcraft` (PhotoCraft project file, requires an embedded preview)
 - `.pdn` (Paint.NET project file)
 - `.pip`, `.pix` (Pixso project file)
 - `.sketch` (Sketch project file)
+- `.tcraft` (TextureCraft project file, requires an embedded preview)
+- `.vctemplate` (VectorCraft template, requires an embedded preview)
+- `.vectorcraft`, `.drawcraft` (VectorCraft project file, requires an embedded preview)
 - `.xd` (Adobe XD project file)
 - `.xmind` (XMind mind map file)
 

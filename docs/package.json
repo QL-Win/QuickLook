@@ -1,0 +1,19 @@
+{
+    "name": "quicklook",
+    "version": "1.0.0",
+    "type": "module",
+    "description": "QuickLook – macOS Quick Look for Windows – Official Documentation Site",
+    "scripts": {
+        "docs:dev": "vitepress dev .",
+        "docs:build": "vitepress build .",
+        "docs:preview": "vitepress preview ."
+    },
+    "devDependencies": {
+        "@tailwindcss/vite": "^4.1.0",
+        "tailwindcss": "^4.1.0",
+        "vitepress": "^1.5.0"
+    },
+    "dependencies": {
+        "vue-countup-v3": "^1.4.2"
+    }
+}

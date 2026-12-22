@@ -27,7 +27,7 @@ public class ScaledValueConverter : IValueConverter
     {
         double scalingFactor = 0;
         if (parameter != null)
-            double.TryParse((string)parameter, out scalingFactor);
+            double.TryParse((string)parameter, NumberStyles.Float, CultureInfo.InvariantCulture, out scalingFactor);
 
         if (Math.Abs(scalingFactor) < 0.0001)
             return double.NaN;

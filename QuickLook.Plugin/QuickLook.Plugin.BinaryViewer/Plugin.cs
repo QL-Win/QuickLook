@@ -20,18 +20,12 @@ using QuickLook.Common.Plugin.MoreMenu;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Windows;
 
 namespace QuickLook.Plugin.BinaryViewer;
 
 public sealed partial class Plugin : IViewer, IMoreMenuExtended
 {
-    private static readonly HashSet<string> SupportedExtensions =
-    [
-        ".bin", ".hex",
-    ];
-
     private BinaryViewerPanel _panel;
 
     public int Priority => -10;
@@ -44,10 +38,7 @@ public sealed partial class Plugin : IViewer, IMoreMenuExtended
 
     public bool CanHandle(string path)
     {
-        if (Directory.Exists(path))
-            return false;
-
-        return SupportedExtensions.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase));
+        return !Directory.Exists(path) && Path.GetExtension(path).ToLowerInvariant() is ".bin" or ".hex";
     }
 
     public void Prepare(string path, ContextObject context)

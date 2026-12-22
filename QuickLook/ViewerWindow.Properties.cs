@@ -104,7 +104,7 @@ public partial class ViewerWindow : INotifyPropertyChanged
         switch (theme)
         {
             case Themes.None:
-                isDark = OSThemeHelper.AppsUseDarkTheme();
+                isDark = AppThemeHelper.IsDarkMode();
                 break;
 
             case Themes.Dark:

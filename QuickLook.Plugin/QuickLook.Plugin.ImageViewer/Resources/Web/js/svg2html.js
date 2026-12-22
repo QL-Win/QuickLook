@@ -10,8 +10,8 @@
  *
  * Features:
  * - Fit SVG to window with no upscaling
- * - Mouse wheel zoom in/out (with smooth animation)
- * - Double-click to fit SVG to window
+ * - Mouse wheel zoom in/out anywhere in the container (with smooth animation)
+ * - Double-click anywhere in the container to fit SVG to window
  * - Mouse drag to pan (only when SVG is larger than the container)
  * - Pan is limited to visible overflow area
  * - Handles SVGs with or without width/height/viewBox attributes
@@ -19,7 +19,8 @@
  * - No animation during pan, smooth animation during zoom/fit
  */
 class SvgViewer {
-    constructor() {
+    constructor(drawing = false) {
+        this.drawing = drawing;
         // Initial scale and scale limits
         this.scale = 1;
         this.minScale = 0.1;
@@ -31,6 +32,7 @@ class SvgViewer {
         this.viewBoxWidth = null;
         this.viewBoxHeight = null;
         this.svgElement = null;
+        this.container = document.getElementById('svgContainer');
         this.wrapper = document.getElementById('svgWrapper');
         this.transitionEnabled = false;
 
@@ -92,11 +94,11 @@ class SvgViewer {
     computeBaseScale() {
         if (!this.viewBoxWidth || !this.viewBoxHeight) return 1;
 
-        const wrapperRect = document.getElementById('svgContainer').getBoundingClientRect();
-        const scaleX = wrapperRect.width / this.viewBoxWidth;
-        const scaleY = wrapperRect.height / this.viewBoxHeight;
+        const containerRect = this.container.getBoundingClientRect();
+        const scaleX = containerRect.width / this.viewBoxWidth;
+        const scaleY = containerRect.height / this.viewBoxHeight;
 
-        return Math.min(scaleX, scaleY, 1); // Never upscale by default
+        return Math.min(scaleX, scaleY, this.drawing ? this.maxScale : 1);
     }
 
     /**
@@ -104,8 +106,7 @@ class SvgViewer {
      */
     updateTransform() {
         // Calculate actual SVG display size
-        const container = document.getElementById('svgContainer');
-        const containerRect = container.getBoundingClientRect();
+        const containerRect = this.container.getBoundingClientRect();
         const svgWidth = this.viewBoxWidth * this.scale;
         const svgHeight = this.viewBoxHeight * this.scale;
 
@@ -166,8 +167,8 @@ class SvgViewer {
             e.preventDefault();
         });
 
-        // Zoom with mouse wheel
-        this.wrapper.addEventListener("wheel", (e) => {
+        // Zoom with mouse wheel anywhere in the container (not only over the SVG)
+        this.container.addEventListener("wheel", (e) => {
             this.enableTransition();
             e.preventDefault();
             if (e.deltaY < 0) {
@@ -182,20 +183,19 @@ class SvgViewer {
             this.updateTransform();
         }, { passive: false });
 
-        // Double click to fit
-        this.wrapper.addEventListener('dblclick', () => {
+        // Double click to fit anywhere in the container
+        this.container.addEventListener('dblclick', () => {
             this.enableTransition();
             this.fitToWindow();
         });
 
         // Start pan on mouse down
-        this.wrapper.addEventListener('mousedown', (e) => {
+        this.container.addEventListener('mousedown', (e) => {
             // Only left mouse button
             if (e.button !== 0) return;
 
             // Only allow pan if SVG is larger than container
-            const container = document.getElementById('svgContainer');
-            const containerRect = container.getBoundingClientRect();
+            const containerRect = this.container.getBoundingClientRect();
             const svgWidth = this.viewBoxWidth * this.scale;
             const svgHeight = this.viewBoxHeight * this.scale;
 
@@ -211,8 +211,7 @@ class SvgViewer {
         window.addEventListener('mousemove', (e) => {
             if (!this.isDragging) return;
 
-            const container = document.getElementById('svgContainer');
-            const containerRect = container.getBoundingClientRect();
+            const containerRect = this.container.getBoundingClientRect();
             const svgWidth = this.viewBoxWidth * this.scale;
             const svgHeight = this.viewBoxHeight * this.scale;
 
@@ -245,23 +244,40 @@ class SvgViewer {
      * Render SVG file.
      * @async
      */
-    async render() {
-        const rawSvg = await chrome.webview.hostObjects.external.GetSvgContent();
+    async render(rawSvg) {
+        rawSvg ??= await chrome.webview.hostObjects.external.GetSvgContent();
+        const firstRender = !this.svgElement;
         const parser = new DOMParser();
         const doc = parser.parseFromString(rawSvg, 'image/svg+xml');
         this.svgElement = doc.documentElement;
 
         // Fix SVG size and get viewBox dimensions
         this.fixSvgSize(this.svgElement);
+        if (this.drawing) {
+            // Sheet viewBox units are millimetres. Use the same units for
+            // layout and panning, then fit the paper to the preview window.
+            this.svgElement.style.width = this.viewBoxWidth + 'px';
+            this.svgElement.style.height = this.viewBoxHeight + 'px';
+            this.svgElement.style.display = 'block';
+            this.wrapper.style.flexShrink = '0';
+            this.minScale = Math.min(0.1, this.computeBaseScale());
+        }
 
         this.wrapper.innerHTML = '';
         this.wrapper.appendChild(this.svgElement);
 
         this.fitToWindow();
-        this.bindEvents();
-        this.updateTransform();
+        if (firstRender) this.bindEvents();
     }
 }
 
 // Create the SVG viewer and render
-new SvgViewer().render();
+if (location.hostname === 'quicklook-drawing') {
+    const viewer = new SvgViewer(true);
+    chrome.webview.addEventListener('message', event => viewer.render(event.data));
+    window.addEventListener('resize', () => {
+        if (viewer.svgElement) viewer.fitToWindow();
+    });
+} else {
+    new SvgViewer().render();
+}

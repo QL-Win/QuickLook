@@ -85,8 +85,8 @@ public partial class RpmInfoPanel : UserControl, IAppInfoPanel
                     modDate.Text = last.ToString(CultureInfo.CurrentCulture);
                     permissions.ItemsSource = rpmInfo.Env;
 
-                    imageBk.Background = new SolidColorBrush(OSThemeHelper.AppsUseDarkTheme() ? Colors.LightGray : Colors.White);
-                    image.Source = new BitmapImage(new Uri("pack://application:,,,/QuickLook.Plugin.AppViewer;component/Resources/rpm.png"));
+                    imageBk.Background = new SolidColorBrush(AppThemeHelper.IsDarkMode() ? Colors.LightGray : Colors.White);
+                    image.Source = new BitmapImage(new Uri("pack://application:,,,/QuickLook.Plugin.AppViewer;component/Resources/linux.png"));
                 });
             }
             catch (Exception e)

@@ -43,9 +43,11 @@ public class RstPanel : WebpagePanel
         if (string.IsNullOrEmpty(path) || Directory.Exists(path))
             return false;
 
-        var extension = Path.GetExtension(path);
-        return Extensions.Any(ext => extension.Equals(ext, StringComparison.OrdinalIgnoreCase));
+        return SupportsExtension(Path.GetExtension(path));
     }
+
+    internal static bool SupportsExtension(string extension) =>
+        Extensions.Contains(extension, StringComparer.OrdinalIgnoreCase);
 
     public void PreviewRst(string path)
     {

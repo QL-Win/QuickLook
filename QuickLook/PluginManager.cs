@@ -24,7 +24,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
 using UnblockZoneIdentifier;
 
 namespace QuickLook;
@@ -54,6 +57,9 @@ public sealed class PluginManager
         if (string.IsNullOrEmpty(path))
             return null;
 
+        if (NativeMethods.VirtualItemInfo.IsVirtual(path))
+            return DefaultPlugin.GetType().CreateInstance<IViewer>();
+
         var matched = GetInstance()
             .LoadedPlugins.FirstOrDefault(plugin =>
             {
@@ -77,6 +83,103 @@ public sealed class PluginManager
             });
 
         return (matched ?? DefaultPlugin).GetType().CreateInstance<IViewer>();
+    }
+
+    /// <summary>
+    /// Pays the first-use costs (JIT, static constructors, dependent assemblies) at startup instead of
+    /// on the first preview. Only plugin assemblies from this repository are warmed. The set is generated
+    /// from QuickLook.Plugin projects at build time. PrepareMethod runs static constructors, and a
+    /// third-party plugin may initialize thread-affine WPF objects there.
+    /// Each bundled plugin's CanHandle runs once on the UI thread at idle priority, one plugin
+    /// per dispatcher operation so a key press is never held up; then every bundled plugin assembly is compiled
+    /// ahead on a low-priority background thread, which also covers Prepare and View.
+    /// </summary>
+    internal void WarmUp()
+    {
+        var bundled = LoadedPlugins.Where(static plugin =>
+        {
+            var name = plugin.GetType().Assembly.GetName().Name;
+            return name != null && BundledPluginAssemblies.Names.Contains(name);
+        }).ToArray();
+        var probe = Path.Combine(Path.GetTempPath(), "QuickLook.Startup.qldummy");
+
+        foreach (var plugin in bundled)
+        {
+            Application.Current.Dispatcher.BeginInvoke(() =>
+            {
+                try
+                {
+                    plugin.CanHandle(probe);
+                }
+                catch
+                {
+                    // ignored
+                }
+            }, DispatcherPriority.ApplicationIdle);
+        }
+
+        Application.Current.Dispatcher.BeginInvoke(() =>
+        {
+            var assemblies = bundled.Select(p => p.GetType().Assembly).Distinct().ToArray();
+            new Thread(() => PrepareAssemblies(assemblies))
+            {
+                IsBackground = true,
+                Name = "QuickLook.WarmUp",
+                Priority = ThreadPriority.Lowest,
+            }.Start();
+        }, DispatcherPriority.ApplicationIdle);
+    }
+
+    private static void PrepareAssemblies(Assembly[] assemblies)
+    {
+        foreach (var assembly in assemblies)
+        {
+            Type[] types;
+            try
+            {
+                types = assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException e)
+            {
+                types = [.. e.Types.Where(t => t != null)];
+            }
+
+            foreach (var type in types)
+            {
+                if (type.IsGenericTypeDefinition || type.IsInterface)
+                    continue;
+
+                const BindingFlags flags = BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Static
+                    | BindingFlags.Public | BindingFlags.NonPublic;
+
+                MethodBase[] methods;
+                try
+                {
+                    methods = [.. type.GetMethods(flags), .. type.GetConstructors(flags)];
+                }
+                catch
+                {
+                    continue;
+                }
+
+                foreach (var method in methods)
+                {
+                    if (method.IsAbstract || method.ContainsGenericParameters
+                        || (method.MethodImplementationFlags & MethodImplAttributes.InternalCall) != 0
+                        || method.GetMethodBody() == null)
+                        continue;
+
+                    try
+                    {
+                        RuntimeHelpers.PrepareMethod(method.MethodHandle);
+                    }
+                    catch
+                    {
+                        // a missing optional dependency, etc.: that method is simply compiled on first use
+                    }
+                }
+            }
+        }
     }
 
     private void LoadPlugins(string folder)

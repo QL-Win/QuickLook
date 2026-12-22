@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+        <LangVersion>latest</LangVersion>
+        <Nullable>enable</Nullable>
+        <RootNamespace>QuickLook.Sdk</RootNamespace>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+        <PackageId>QuickLook.Sdk</PackageId>
+        <Version>1.0.0</Version>
+        <Authors>QL-Win Contributors</Authors>
+        <Description>Drive the QuickLook preview window from any .NET application, for example a file manager. Implements QuickLook interop protocol 2 with fallback to older QuickLook versions.</Description>
+        <PackageTags>quicklook;preview;file-manager;windows</PackageTags>
+        <PackageLicenseExpression>0BSD</PackageLicenseExpression>
+        <PackageProjectUrl>https://github.com/QL-Win/QuickLook/tree/master/sdk</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/QL-Win/QuickLook</RepositoryUrl>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
+        <IsAotCompatible>true</IsAotCompatible>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+        <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
+    </ItemGroup>
+
+</Project>

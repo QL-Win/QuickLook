@@ -80,17 +80,11 @@ internal class ImageMagickProvider : AnimationProvider
 
     protected virtual BitmapSource GetRenderedFrame()
     {
-        var fullSize = Meta.GetSize();
-        var settings = new MagickReadSettings
-        {
-            BackgroundColor = MagickColors.None,
-            Defines = new DngReadDefines
-            {
-                OutputColor = DngOutputColor.SRGB,
-                UseCameraWhiteBalance = true,
-                DisableAutoBrightness = false,
-            }
-        };
+        // Large Photoshop documents: keep the embedded thumbnail only; do not Magick-decode.
+        if (ShouldUsePhotoshopThumbnailOnly(Path.LocalPath))
+            return null;
+
+        var settings = CreateReadSettings();
 
         IMagickImage<byte> mi = null;
         var isImageOwned = false;  // Track whether this provider owns the Magick image instance and must dispose it.
@@ -117,28 +111,8 @@ internal class ImageMagickProvider : AnimationProvider
                 mi = new MagickImage(Path.LocalPath, settings);
                 isImageOwned = true; // New MagickImage created here must be disposed by this provider.
             }
-            if (SettingHelper.Get("UseColorProfile", false, "QuickLook.Plugin.ImageViewer"))
-            {
-                if (mi.ColorSpace == ColorSpace.RGB || mi.ColorSpace == ColorSpace.sRGB || mi.ColorSpace == ColorSpace.scRGB)
-                {
-                    mi.SetProfile(ColorProfiles.SRGB);
-                    if (ContextObject.ColorProfileName != null)
-                        mi.SetProfile(new ColorProfile(ContextObject.ColorProfileName)); // map to monitor color
-                }
-            }
 
-            mi.AutoOrient();
-
-            if (mi.Width != (int)fullSize.Width || mi.Height != (int)fullSize.Height)
-                mi.Resize((uint)fullSize.Width, (uint)fullSize.Height);
-
-            mi.Density = new Density(DisplayDeviceHelper.DefaultDpi * DisplayDeviceHelper.GetCurrentScaleFactor().Horizontal,
-                DisplayDeviceHelper.DefaultDpi * DisplayDeviceHelper.GetCurrentScaleFactor().Vertical);
-
-            var img = mi.ToBitmapSourceWithDensity();
-
-            img.Freeze();
-            return img;
+            return RenderMagickImage(mi);
         }
         catch (Exception e)
         {
@@ -149,6 +123,78 @@ internal class ImageMagickProvider : AnimationProvider
         {
             if (isImageOwned)
                 mi?.Dispose();
+        }
+    }
+
+    protected static MagickReadSettings CreateReadSettings()
+    {
+        return new MagickReadSettings
+        {
+            BackgroundColor = MagickColors.None,
+            Defines = new DngReadDefines
+            {
+                OutputColor = DngOutputColor.SRGB,
+                UseCameraWhiteBalance = true,
+                DisableAutoBrightness = false,
+            }
+        };
+    }
+
+    protected BitmapSource RenderMagickImage(IMagickImage<byte> mi)
+    {
+        var fullSize = Meta.GetSize();
+
+        if (SettingHelper.Get("UseColorProfile", false, "QuickLook.Plugin.ImageViewer"))
+        {
+            if (mi.ColorSpace == ColorSpace.RGB || mi.ColorSpace == ColorSpace.sRGB || mi.ColorSpace == ColorSpace.scRGB)
+            {
+                mi.SetProfile(ColorProfiles.SRGB);
+                if (ContextObject.ColorProfileName != null)
+                    mi.SetProfile(new ColorProfile(ContextObject.ColorProfileName)); // map to monitor color
+            }
+        }
+
+        mi.AutoOrient();
+
+        // Meta.GetSize() returns Size.Empty when neither exiv2 nor ImageMagick can read the size.
+        if (!fullSize.IsEmpty && (mi.Width != (int)fullSize.Width || mi.Height != (int)fullSize.Height))
+            mi.Resize((uint)fullSize.Width, (uint)fullSize.Height);
+
+        mi.Density = new Density(DisplayDeviceHelper.DefaultDpi * DisplayDeviceHelper.GetCurrentScaleFactor().Horizontal,
+            DisplayDeviceHelper.DefaultDpi * DisplayDeviceHelper.GetCurrentScaleFactor().Vertical);
+
+        var img = mi.ToBitmapSourceWithDensity();
+
+        img.Freeze();
+        return img;
+    }
+
+    private static bool ShouldUsePhotoshopThumbnailOnly(string path)
+    {
+        var ext = System.IO.Path.GetExtension(path);
+        if (!ext.Equals(".psd", StringComparison.OrdinalIgnoreCase) &&
+            !ext.Equals(".psb", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        // Photoshop full-render budget for .psd / .psb.
+        //
+        // Why 256 MB (not 512 MB / 1 GB):
+        // 1) Magick decode RAM is often several times the on-disk size (layers, channels, RLE expand).
+        //    A ~256 MB PSB can already demand multiple GB of working set and freeze QuickLook.
+        // 2) Typical day-to-day PSD/PSB previews are well under a few hundred MB; documents past
+        //    that are usually "project" files where a full-resolution peek is not worth the stall
+        //    (e.g. multi-GB PSB cases such as QL-Win/QuickLook#2075).
+        // 3) QuickLook targets responsive preview on common 8–16 GB machines, so the default is
+        //    conservative. Prefer the embedded Photoshop preview (~160px via exiv2) over hanging.
+        try
+        {
+            var info = new FileInfo(path);
+            return info.Exists && info.Length >= 256L * 1024 * 1024;
+        }
+        catch (Exception e)
+        {
+            ProcessHelper.WriteLog(e.ToString());
+            return false;
         }
     }
 

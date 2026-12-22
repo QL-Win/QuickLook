@@ -21,7 +21,6 @@ using QuickLook.Common.Plugin.MoreMenu;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 
@@ -47,7 +46,8 @@ public sealed partial class Plugin : IViewer, IMoreMenu
     {
         // The `*.eot` and `*.svg` font types are not supported
         // TODO: Check `*.otc` type
-        return !Directory.Exists(path) && new string[] { ".ttf", ".otf", ".woff", ".woff2", ".ttc" }.Any(path.ToLower().EndsWith);
+        return !Directory.Exists(path)
+            && Path.GetExtension(path).ToLowerInvariant() is ".ttf" or ".otf" or ".woff" or ".woff2" or ".ttc";
     }
 
     public void Prepare(string path, ContextObject context)

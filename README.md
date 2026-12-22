@@ -28,7 +28,7 @@
 
 <!-- Animated Badges -->
 <p>
-  <a href="https://quicklookapp.vercel.app">
+  <a href="https://ql-win.github.io/QuickLook/">
     <img src="https://img.shields.io/badge/🌐_Official_Website-Visit_Now-00D9FF?style=for-the-badge&labelColor=000000" alt="Official Website">
   </a>
   <a href="https://github.com/QL-Win/QuickLook/releases">
@@ -62,31 +62,37 @@
 <!-- Quick Navigation with Icons -->
 <table>
   <tr>
-    <td align="center" width="20%">
+    <td align="center" width="16.66%">
       <a href="#-the-problem">
         <img src="https://github.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/blob/master/Emojis/Objects/Light%20Bulb.png?raw=true" width="30"><br>
         <b>The Problem</b>
       </a>
     </td>
-    <td align="center" width="20%">
+    <td align="center" width="16.66%">
       <a href="#-superpowers">
         <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Travel%20and%20places/Rocket.png" width="30"><br>
         <b>Superpowers</b>
       </a>
     </td>
-    <td align="center" width="20%">
+    <td align="center" width="16.66%">
       <a href="#-get-started">
         <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Package.png" width="30"><br>
         <b>Get Started</b>
       </a>
     </td>
-    <td align="center" width="20%">
+    <td align="center" width="16.66%">
       <a href="#-extend">
         <img src="https://github.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/blob/master/Emojis/Activities/Puzzle%20Piece.png?raw=true" width="30"><br>
         <b>Extend</b>
       </a>
     </td>
-    <td align="center" width="20%">
+    <td align="center" width="16.66%">
+      <a href="https://github.com/QL-Win/QuickLook/wiki/Available-Plugins">
+        <img src="https://github.githubassets.com/images/icons/emoji/unicode/1f9e9.png" width="30"><br>
+        <b>Plugins</b>
+      </a>
+    </td>
+    <td align="center" width="16.66%">
       <a href="#-community">
         <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Beating%20Heart.png" width="30"><br>
         <b>Community</b>
@@ -120,23 +126,21 @@ QuickLook brings that buttery-smooth, instant-preview experience to Windows. No 
 </td>
 <td width="40%">
 
-```
-WITHOUT QuickLook:
-┌─────────────────┐
-│ 1. Double click │
-│ 2. Wait...      │
-│ 3. App loads    │
-│ 4. View file    │
-│ 5. Close app    │
-└─────────────────┘
-   ⏱️ ~10 seconds
-
-WITH QuickLook:
-┌─────────────────┐
-│ 1. Press SPACE  │
-│ 2. Done! ✨     │
-└─────────────────┘
-   ⚡ ~0.2 seconds
+```mermaid
+flowchart TB
+    subgraph withoutQL["⏱️ Without QuickLook"]
+        direction TB
+        w1["Double click"] --> w2["Wait..."]
+        w2 --> w3["App loads"]
+        w3 --> w4["View file"]
+        w4 --> w5["Close app"]
+        w5 --> w6["~10 seconds"]
+    end
+    subgraph withQL["⚡ With QuickLook"]
+        direction TB
+        q1["Press SPACE"] --> q2["Done"]
+        q2 --> q3["~0.2 seconds"]
+    end
 ```
 
 </td>
@@ -193,7 +197,7 @@ Images, videos, documents, code
 
 **3D models**, archives, fonts
 
-Extensible with plugins
+Extensible with [60+ community plugins](https://github.com/QL-Win/QuickLook/wiki/Available-Plugins)
 
 </td>
 </tr>
@@ -227,7 +231,7 @@ Extensible with plugins
 - 🐍 Python, JavaScript, C++, Rust
 - 🌐 HTML, CSS, JSON, XML
 - ⚙️ Config files (YAML, TOML, INI)
-- 📦 Archives (ZIP, RAR, 7Z, TAR)
+- 📦 Archives (ZIP, RAR, 7Z, TAR, TORRENT)
 - 🔧 Binary files with hex view
 
 #### 🎵 **Media**
@@ -420,16 +424,12 @@ scoop install quicklook
 <tr>
 <td width="50%">
 
-```
-Step 1️⃣  Install QuickLook
-         ↓
-Step 2️⃣  It runs automatically
-         ↓
-Step 3️⃣  Select any file
-         ↓
-Step 4️⃣  Press SPACE
-         ↓
-Step 5️⃣  🎉 Magic happens!
+```mermaid
+flowchart TB
+    s1["1 · Install QuickLook"] --> s2["2 · It runs automatically"]
+    s2 --> s3["3 · Select any file"]
+    s3 --> s4["4 · Press SPACE"]
+    s4 --> s5["5 · Magic happens"]
 ```
 
 </td>
@@ -519,6 +519,12 @@ Step 5️⃣  🎉 Magic happens!
 
 <br>
 
+👉 **[Browse all 60+ plugins in the Wiki »](https://github.com/QL-Win/QuickLook/wiki/Available-Plugins)**
+
+<br>
+
+**Featured Plugins** *(a small selection — the full catalog lives in the [Wiki](https://github.com/QL-Win/QuickLook/wiki/Available-Plugins))*
+
 <!-- Featured Plugins Grid -->
 <table align="center">
 <tr>
@@ -574,21 +580,21 @@ Modern, fast, feature-rich
 
 <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Printer.png" width="80">
 
-### **PostScriptViewer**
+### **PDLViewer**
 
-Preview `.ps` and `.eps` files
+Preview `.ai`, `.ps`, `.eps` and XPS files
 
 Perfect for designers
 
 <br>
 
 ```
+✅ PostScript-based formats
 ✅ Vector rendering
-✅ High quality output
-✅ Professional formats
+✅ XPS / OpenXPS support
 ```
 
-<a href="https://github.com/QL-Win/QuickLook.Plugin.PostScriptViewer/releases">
+<a href="https://github.com/emako/QuickLook.Plugin.PDLViewer/releases/tag/1">
   <img src="https://img.shields.io/badge/Download-Plugin-3DA639?style=for-the-badge" alt="Download">
 </a>
 
@@ -679,12 +685,7 @@ You should find several folders. Remove the one you do not want to use.
 
 <br>
 
-<a href="https://github.com/QL-Win/QuickLook/wiki/Available-Plugins">
-  <img src="https://img.shields.io/badge/🔍_Browse_All_Plugins-white?style=for-the-badge" alt="Browse Plugins">
-</a>
-<a href="https://github.com/QL-Win/QuickLook/wiki/Available-Plugins#how-to-install-or-upgrade-a-plugin">
-  <img src="https://img.shields.io/badge/📖_Installation_Guide-white?style=for-the-badge" alt="Installation Guide">
-</a>
+**[🔍 Browse All 60+ Plugins »](https://github.com/QL-Win/QuickLook/wiki/Available-Plugins)** &nbsp;•&nbsp; **[📖 Installation Guide »](https://github.com/QL-Win/QuickLook/wiki/Available-Plugins#how-to-install-or-upgrade-a-plugin)**
 
 </div>
 
@@ -878,7 +879,7 @@ Every User Matters
 
 <br>
 
-<a href="https://quicklookapp.vercel.app">
+<a href="https://ql-win.github.io/QuickLook/">
   <img src="https://img.shields.io/badge/🏠_Visit_Homepage-white?style=for-the-badge" alt="Homepage">
 </a>
 <a href="https://github.com/QL-Win/QuickLook/wiki">
@@ -891,13 +892,13 @@ Every User Matters
   <img src="https://img.shields.io/badge/📦_Download-white?style=for-the-badge" alt="Download">
 </a>
 
-<a href="https://github.com/adnan-bhaldar/QuickLook-Website">
+<a href="https://github.com/QL-Win/QuickLook/tree/master/docs">
   <img src="https://img.shields.io/badge/🌐_Help maintain the homepage-00D9FF?style=for-the-badge&labelColor=000000">
 </a>
 
 <br><br>
 
-<sub>Note: The official website content may be inaccurate or out of date. To help maintain the site, please submit a PR to <a href="https://github.com/adnan-bhaldar/QuickLook-Website">QuickLook Website Repository</a></sub>
+<sub>Note: The official website content may be inaccurate or out of date. To help maintain the site, please submit a PR that edits <a href="https://github.com/QL-Win/QuickLook/tree/master/docs">docs/</a></sub>
 
 <br>
 

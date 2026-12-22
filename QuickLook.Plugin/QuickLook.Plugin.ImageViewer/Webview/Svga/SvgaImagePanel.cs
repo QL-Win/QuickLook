@@ -57,6 +57,6 @@ public sealed class ScriptHandler(string path, IWebMetaProvider metaWeb)
     {
         var size = MetaWeb.GetSize();
 
-        return await Task.FromResult($"{{\"width\":{size.Width},\"height\":{size.Height}}}");
+        return await Task.FromResult(FormattableString.Invariant($"{{\"width\":{size.Width},\"height\":{size.Height}}}"));
     }
 }

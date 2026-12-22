@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -17,6 +17,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.Serialization;
@@ -26,6 +27,9 @@ namespace QuickLook.Common.Helpers;
 
 public static class SettingHelper
 {
+    public const string KeyAppTheme = "AppTheme";
+    public const string KeyLastCanvasTheme = "LastCanvasTheme";
+
     public static readonly string LocalDataPath =
         IsPortableVersion()
             ? Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? string.Empty,
@@ -71,11 +75,19 @@ public static class SettingHelper
     private static T GetSettingFromXml<T>(XmlDocument doc, string id, T failsafe)
     {
         var v = doc.SelectSingleNode($@"/Settings/{id}");
+        if (v == null)
+            return failsafe;
 
         try
         {
-            var result = v == null ? failsafe : (T)Convert.ChangeType(v.InnerText, typeof(T));
-            return result;
+            if (typeof(T) != typeof(double) && typeof(T) != typeof(float) && typeof(T) != typeof(decimal))
+                return (T)Convert.ChangeType(v.InnerText, typeof(T));
+
+            // Older versions wrote local decimal separators, never group separators.
+            var text = v.InnerText
+                .Replace(CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator, ".")
+                .Replace(',', '.').Replace('\u066B', '.');
+            return (T)Convert.ChangeType(text, typeof(T), CultureInfo.InvariantCulture);
         }
         catch (Exception)
         {
@@ -87,16 +99,15 @@ public static class SettingHelper
     {
         var v = doc.SelectSingleNode($@"/Settings/{id}");
 
-        if (v != null)
+        if (v == null)
         {
-            v.InnerText = value.ToString();
+            v = doc.CreateElement(id, doc.NamespaceURI);
+            doc.SelectSingleNode(@"/Settings")?.AppendChild(v);
         }
-        else
-        {
-            var node = doc.CreateNode(XmlNodeType.Element, id, doc.NamespaceURI);
-            node.InnerText = value.ToString();
-            doc.SelectSingleNode(@"/Settings")?.AppendChild(node);
-        }
+
+        v.InnerText = value is double or float or decimal
+            ? Convert.ToString(value, CultureInfo.InvariantCulture)
+            : value.ToString();
 
         doc.Save(new Uri(doc.BaseURI).LocalPath);
     }

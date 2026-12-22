@@ -50,7 +50,7 @@ public partial class CsvViewerPanel : UserControl
         dataGrid.LoadingRow += DataGrid_LoadingRow;
     }
 
-    public List<string[]> Rows { get; private set; } = [];
+    public List<CsvRow> Rows { get; private set; } = [];
 
     private readonly List<(int RowIndex, int ColumnIndex)> _matches = [];
     private readonly HashSet<(int RowIndex, int ColumnIndex)> _matchSet = [];
@@ -99,24 +99,26 @@ public partial class CsvViewerPanel : UserControl
         var i = 0;
         while (parser.Read())
         {
-            var row = parser.Record;
-            if (row == null)
+            var cells = parser.Record;
+            if (cells == null)
                 break;
-            row = Concat([$"{i++ + 1}".PadLeft(6)], row);
+
+            var rowNumber = i + 1;
+            i++;
 
             if (!binded)
             {
-                SetupColumnBinding(row.Length);
+                SetupColumnBinding(cells.Length);
                 binded = true;
             }
 
             if (i > limit)
             {
-                Rows.Add([.. Enumerable.Repeat("...", row.Length)]);
+                Rows.Add(new CsvRow("...", [.. Enumerable.Repeat("...", cells.Length)]));
                 break;
             }
 
-            Rows.Add(row);
+            Rows.Add(new CsvRow(rowNumber.ToString(), cells));
         }
     }
 
@@ -127,8 +129,7 @@ public partial class CsvViewerPanel : UserControl
             var col = new DataGridTextColumn
             {
                 FontFamily = new FontFamily("Consolas"),
-                FontWeight = FontWeight.FromOpenTypeWeight(i == 0 ? 700 : 400),
-                Binding = new Binding($"[{i}]")
+                Binding = new Binding($"Cells[{i}]")
             };
             dataGrid.Columns.Add(col);
         }
@@ -189,7 +190,7 @@ public partial class CsvViewerPanel : UserControl
 
     private void UpdateRowHighlights(DataGridRow row)
     {
-        if (row.Item is not string[])
+        if (row.Item is not CsvRow)
         {
             return;
         }
@@ -234,10 +235,10 @@ public partial class CsvViewerPanel : UserControl
 
             for (var rowIndex = 0; rowIndex < Rows.Count; rowIndex++)
             {
-                var row = Rows[rowIndex];
-                for (var columnIndex = 0; columnIndex < row.Length; columnIndex++)
+                var cells = Rows[rowIndex].Cells;
+                for (var columnIndex = 0; columnIndex < cells.Length; columnIndex++)
                 {
-                    var cellValue = row[columnIndex];
+                    var cellValue = cells[columnIndex];
                     if (!string.IsNullOrEmpty(cellValue) && cellValue.IndexOf(query, comparison) >= 0)
                     {
                         _matches.Add((rowIndex, columnIndex));
@@ -289,6 +290,10 @@ public partial class CsvViewerPanel : UserControl
         }
 
         var column = dataGrid.Columns[ColumnIndex];
+        // Selecting/scrolling a DataGrid cell can steal keyboard focus. Keep the
+        // search box focused so typing is not interrupted after every character.
+        var keepSearchFocus = searchPanel.IsKeyboardFocusWithin;
+
         dataGrid.SelectedCells.Clear();
         var cellInfo = new DataGridCellInfo(rowItem, column);
         dataGrid.CurrentCell = cellInfo;
@@ -299,10 +304,11 @@ public partial class CsvViewerPanel : UserControl
         {
             UpdateVisibleCellHighlights();
 
-            var row = GetRow(RowIndex);
-            var cell = GetCell(row, ColumnIndex);
-            cell?.Focus();
-        }), System.Windows.Threading.DispatcherPriority.Background);
+            if (keepSearchFocus)
+            {
+                searchPanel.FocusSearchText(selectAll: false);
+            }
+        }), System.Windows.Threading.DispatcherPriority.Input);
 
         searchPanel.SetMatchCount(_currentMatchIndex + 1, _matches.Count);
     }
@@ -328,7 +334,7 @@ public partial class CsvViewerPanel : UserControl
     {
         foreach (var row in GetVisibleRows())
         {
-            if (row.Item is not string[])
+            if (row.Item is not CsvRow)
             {
                 continue;
             }
@@ -454,13 +460,16 @@ public partial class CsvViewerPanel : UserControl
         return brush;
     }
 
-    public static T[] Concat<T>(T[] x, T[] y)
+    public sealed class CsvRow
     {
-        if (x == null) throw new ArgumentNullException("x");
-        if (y == null) throw new ArgumentNullException("y");
-        var oldLen = x.Length;
-        Array.Resize(ref x, x.Length + y.Length);
-        Array.Copy(y, 0, x, oldLen, y.Length);
-        return x;
+        public CsvRow(string number, string[] cells)
+        {
+            Number = number;
+            Cells = cells;
+        }
+
+        public string Number { get; }
+
+        public string[] Cells { get; }
     }
 }

@@ -50,25 +50,6 @@
         <ErrorReport>prompt</ErrorReport>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x86'">
-        <DebugSymbols>true</DebugSymbols>
-        <DebugType>full</DebugType>
-        <Optimize>false</Optimize>
-        <OutputPath>..\..\Build\Debug\QuickLook.Plugin\QuickLook.Plugin.DbViewer\</OutputPath>
-        <DefineConstants>DEBUG;TRACE</DefineConstants>
-        <PlatformTarget>x86</PlatformTarget>
-        <ErrorReport>prompt</ErrorReport>
-    </PropertyGroup>
-
-    <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x86'">
-        <OutputPath>..\..\Build\Release\QuickLook.Plugin\QuickLook.Plugin.DbViewer\</OutputPath>
-        <DefineConstants>TRACE</DefineConstants>
-        <Optimize>true</Optimize>
-        <DebugType>pdbonly</DebugType>
-        <PlatformTarget>x86</PlatformTarget>
-        <ErrorReport>prompt</ErrorReport>
-    </PropertyGroup>
-
     <ItemGroup>
         <!--
             Microsoft.Data.Sqlite.Core — core library without a bundled native SQLite.
@@ -94,6 +75,8 @@
         <!-- Not supported on ARM32 -->
         <Delete Files="$(OutputPath)runtimes\win-arm\native\e_sqlcipher.dll" Condition="Exists('$(OutputPath)runtimes\win-arm\native\e_sqlcipher.dll')" />
         <RemoveDir Directories="$(OutputPath)runtimes\win-arm\native" Condition="Exists('$(OutputPath)runtimes\win-arm\native')" />
+        <!-- Not supported on x86 -->
+        <RemoveDir Directories="$(OutputPath)runtimes\win-x86" Condition="Exists('$(OutputPath)runtimes\win-x86')" />
         <!-- Not supported for the duplicated -->
         <Delete Files="$(OutputPath)e_sqlcipher.dll" Condition="Exists('$(OutputPath)e_sqlcipher.dll')" />
     </Target>

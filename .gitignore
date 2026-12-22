@@ -298,3 +298,13 @@ __pycache__/
 !/Build/sideload.crt
 !/Build/sideload.key
 !/Build/sideload.pfx
+# QuickLook SDK build outputs
+/sdk/out/
+/sdk/rust/target/
+/sdk/rust/Cargo.lock
+
+# VitePress site
+/docs/.vitepress/dist/
+/docs/.vitepress/cache/
+/docs/.vitepress/.temp/
+/docs/node_modules/

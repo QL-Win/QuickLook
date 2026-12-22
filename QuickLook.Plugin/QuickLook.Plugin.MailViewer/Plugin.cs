@@ -20,7 +20,7 @@ using QuickLook.Common.Plugin;
 using QuickLook.Plugin.HtmlViewer;
 using System;
 using System.IO;
-using System.Linq;
+using System.Net;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -39,7 +39,7 @@ public sealed class Plugin : IViewer
 
     public bool CanHandle(string path)
     {
-        return !Directory.Exists(path) && new[] { ".eml", ".msg" }.Any(path.ToLower().EndsWith);
+        return !Directory.Exists(path) && Path.GetExtension(path).ToLowerInvariant() is ".eml" or ".msg" or ".wdseml";
     }
 
     public void Prepare(string path, ContextObject context)
@@ -53,7 +53,11 @@ public sealed class Plugin : IViewer
         context.ViewerContent = _panel;
         context.Title = Path.GetFileName(path);
 
-        _panel.NavigateToFile(ExtractMailBody(path));
+        if (path.EndsWith(".wdseml", StringComparison.OrdinalIgnoreCase))
+            _panel.NavigateToHtml(ReadThunderbirdMessage(path));
+        else
+            _panel.NavigateToFile(ExtractMailBody(path));
+
         _panel.Dispatcher.Invoke(() => { context.IsBusy = false; }, DispatcherPriority.Loaded);
     }
 
@@ -66,6 +70,35 @@ public sealed class Plugin : IViewer
 
         if (Directory.Exists(_tmpDir))
             Directory.Delete(_tmpDir, true);
+    }
+
+    private static string ReadThunderbirdMessage(string path)
+    {
+        using var message = new MemoryStream();
+        using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            file.CopyTo(message);
+
+        message.Position = 0;
+        var parts = new Reader().ExtractToStream(message, hyperlinks: true);
+        try
+        {
+            if (parts.Count == 0)
+                throw new InvalidDataException();
+
+            using var reader = new StreamReader(parts[0]);
+            var body = reader.ReadToEnd();
+            // MsgReader returns plain text for messages without an HTML body.
+            if (!body.TrimStart().StartsWith("<", StringComparison.Ordinal))
+                body = $"<pre style=\"white-space:pre-wrap\">{WebUtility.HtmlEncode(body)}</pre>";
+
+            // MsgReader's header uses default text colors on a transparent background.
+            return "<style>:where(body){background-color:white;color:black;color-scheme:light}</style>" + body;
+        }
+        finally
+        {
+            foreach (var part in parts)
+                part.Dispose();
+        }
     }
 
     private string ExtractMailBody(string path)

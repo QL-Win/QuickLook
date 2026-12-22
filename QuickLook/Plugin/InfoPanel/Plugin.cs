@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -39,7 +39,10 @@ public sealed class Plugin : IViewer
     {
         context.PreferredSize = new Size { Width = 453, Height = 172 };
 
-        context.Title = string.Empty;
+        // The window keeps the title of the previous preview when this stays empty. Use a non-blocking
+        // title here (cached metadata for shell items); the panel fills in the real shell display name
+        // asynchronously once it has been resolved on a worker thread.
+        context.Title = InfoPanel.GetPrepareTitle(path);
         context.TitlebarOverlap = false;
         context.TitlebarBlurVisibility = false;
         context.TitlebarColourVisibility = false;
@@ -49,7 +52,10 @@ public sealed class Plugin : IViewer
 
     public void View(string path, ContextObject context)
     {
-        _ip = new InfoPanel();
+        _ip = new InfoPanel
+        {
+            Context = context
+        };
         context.ViewerContent = _ip;
 
         _ip.DisplayInfo(path);

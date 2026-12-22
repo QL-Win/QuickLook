@@ -27,5 +27,6 @@ public:
 
 private:
     static bool IsListaryToolbarVisible();
+    static bool IsCaretValid(const GUITHREADINFO& gti);
     static HWND GetFocusedControl();
 };

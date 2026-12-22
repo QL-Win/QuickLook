@@ -18,18 +18,12 @@
 using QuickLook.Common.Plugin;
 using System;
 using System.IO;
-using System.Linq;
 using System.Windows;
 
 namespace QuickLook.Plugin.PrefetchViewer;
 
 public sealed class Plugin : IViewer
 {
-    private static readonly string[] _extensions =
-    [
-        ".pf",
-    ];
-
     private PrefetchInfoPanel _ip;
 
     public int Priority => 0;
@@ -40,7 +34,7 @@ public sealed class Plugin : IViewer
 
     public bool CanHandle(string path)
     {
-        return !Directory.Exists(path) && _extensions.Any(path.ToLower().EndsWith);
+        return !Directory.Exists(path) && Path.GetExtension(path).Equals(".pf", StringComparison.OrdinalIgnoreCase);
     }
 
     public void Prepare(string path, ContextObject context)

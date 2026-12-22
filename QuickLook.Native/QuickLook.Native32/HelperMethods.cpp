@@ -33,6 +33,89 @@ void HelperMethods::GetSelectedInternal(CComPtr<IShellBrowser> psb, PWCHAR buffe
     return ObtainFirstItem(dao, buffer);
 }
 
+namespace
+{
+    void FormatVirtualItem(IShellItem* shellItem, PIDLIST_ABSOLUTE pidlFull, PCWSTR pszPath, PWCHAR buffer)
+    {
+        ATL::CComHeapPtr<WCHAR> name;
+        if (SUCCEEDED(shellItem->GetDisplayName(SIGDN_NORMALDISPLAY, &name)) && name)
+        {
+            for (PWSTR p = name; *p; ++p)
+                if (*p == L'\x1F') *p = L'_';
+        }
+
+        // A browsable file (for example a zip) is both a folder and a stream. Only a real
+        // container should stay metadata-only; stream items are copied and previewed.
+        SFGAOF attribs = 0;
+        shellItem->GetAttributes(SFGAO_FOLDER | SFGAO_STREAM, &attribs);
+        bool isFolder = (attribs & SFGAO_FOLDER) != 0 && (attribs & SFGAO_STREAM) == 0;
+
+        LONGLONG size = -1LL;
+        ULONGLONG ft = 0;
+
+        CComQIPtr<IShellItem2> shellItem2(shellItem);
+        CComPtr<IPropertyStore> store;
+        if (shellItem2 && SUCCEEDED(shellItem2->GetPropertyStore(GPS_FASTPROPERTIESONLY, IID_PPV_ARGS(&store))))
+        {
+            if (!isFolder)
+            {
+                PROPVARIANT propSize = {};
+                if (SUCCEEDED(store->GetValue(PKEY_Size, &propSize)))
+                {
+                    if (propSize.vt == VT_UI8)
+                        size = (LONGLONG)propSize.uhVal.QuadPart;
+                }
+                PropVariantClear(&propSize);
+            }
+
+            PROPVARIANT propDate = {};
+            if (SUCCEEDED(store->GetValue(PKEY_DateModified, &propDate)))
+            {
+                if (propDate.vt == VT_FILETIME)
+                {
+                    ULARGE_INTEGER uli = { propDate.filetime.dwLowDateTime, propDate.filetime.dwHighDateTime };
+                    ft = uli.QuadPart;
+                }
+            }
+            PropVariantClear(&propDate);
+        }
+
+        SHFILEINFOW sfi = {};
+        int iconIndex = (pidlFull && SHGetFileInfoW((PCWSTR)pidlFull, 0, &sfi, sizeof(sfi), SHGFI_PIDL | SHGFI_SYSICONINDEX)) ? sfi.iIcon : -1;
+
+        // Absolute PIDL, hex encoded, so managed code can reopen the item after this buffer is gone.
+        // Keep it bounded: the selection buffer is shared with the parsing name.
+        ATL::CHeapPtr<WCHAR> pidlHex;
+        const UINT pidlBytes = pidlFull ? ILGetSize(pidlFull) : 0;
+        if (pidlBytes > 0 && pidlBytes <= 12000 && pidlHex.Allocate(static_cast<size_t>(pidlBytes) * 2 + 1))
+        {
+            static const WCHAR hexDigits[] = L"0123456789ABCDEF";
+            const BYTE* raw = reinterpret_cast<const BYTE*>(pidlFull);
+            for (UINT i = 0; i < pidlBytes; ++i)
+            {
+                pidlHex[i * 2] = hexDigits[raw[i] >> 4];
+                pidlHex[i * 2 + 1] = hexDigits[raw[i] & 0x0F];
+            }
+            pidlHex[pidlBytes * 2] = L'\0';
+        }
+
+        // ::QL_VIRTUAL {size} {filetime} {icon} {flags} {pidl-hex} {display} {parsing}
+        // flags bit 0 = folder. Managed VirtualItemInfo parses the same layout.
+        PCWSTR embeddedPidl = pidlHex ? static_cast<PCWSTR>(pidlHex) : L"";
+        PCWSTR displayName = name ? static_cast<PCWSTR>(name) : L"";
+        unsigned int flags = isFolder ? 1u : 0u;
+        if (FAILED(StringCchPrintfW(buffer, MAX_PATH_EX, L"::QL_VIRTUAL\x1F%lld\x1F%llu\x1F%d\x1F%u\x1F%s\x1F%s\x1F%s",
+            size, ft, iconIndex, flags, embeddedPidl, displayName, pszPath)))
+        {
+            if (FAILED(StringCchPrintfW(buffer, MAX_PATH_EX, L"::QL_VIRTUAL\x1F%lld\x1F%llu\x1F%d\x1F%u\x1F\x1F%s\x1F%s",
+                size, ft, iconIndex, flags, displayName, pszPath)))
+            {
+                buffer[0] = L'\0';
+            }
+        }
+    }
+}
+
 void HelperMethods::ObtainFirstItem(CComPtr<IDataObject> dao, PWCHAR buffer)
 {
     if (!dao || !buffer)
@@ -61,12 +144,17 @@ void HelperMethods::ObtainFirstItem(CComPtr<IDataObject> dao, PWCHAR buffer)
             WCHAR localBuffer[MAX_PATH] = { '\0' };
             if (DragQueryFileW(hDrop, 0, localBuffer, MAX_PATH) > 0)
             {
-                GetLongPathName(localBuffer, buffer, MAX_PATH_EX);
+                DWORD length = GetLongPathNameW(localBuffer, buffer, MAX_PATH_EX);
+                if (length == 0 || length >= MAX_PATH_EX)
+                {
+                    if (FAILED(StringCchCopyW(buffer, MAX_PATH_EX, localBuffer)))
+                        buffer[0] = L'\0';
+                }
                 ReleaseStgMedium(&medium);
                 return;
             }
-            ReleaseStgMedium(&medium);
         }
+        ReleaseStgMedium(&medium);
     }
 
     // If CF_HDROP fails, try CFSTR_SHELLIDLIST
@@ -78,8 +166,10 @@ void HelperMethods::ObtainFirstItem(CComPtr<IDataObject> dao, PWCHAR buffer)
     if (SUCCEEDED(dao->GetData(&formatetc, &medium)))
     {
         CIDA* pida = (CIDA*)GlobalLock(medium.hGlobal);
-        if (!pida)
+        if (!pida || pida->cidl < 1)
         {
+            if (pida)
+                GlobalUnlock(medium.hGlobal);
             ReleaseStgMedium(&medium);
             return;
         }
@@ -97,11 +187,26 @@ void HelperMethods::ObtainFirstItem(CComPtr<IDataObject> dao, PWCHAR buffer)
         CComPtr<IShellItem> shellItem;
         if (SUCCEEDED(SHCreateItemFromIDList(pidlFull, IID_PPV_ARGS(&shellItem))))
         {
-            PWSTR pszPath = nullptr;
-            if (SUCCEEDED(shellItem->GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING, &pszPath)))
+            ATL::CComHeapPtr<WCHAR> filePath;
+            if (SUCCEEDED(shellItem->GetDisplayName(SIGDN_FILESYSPATH, &filePath)) && filePath)
             {
-                StringCchCopyW(buffer, MAX_PATH_EX, pszPath); // returns e.g., ::{645FF040-5081-101B-9F08-00AA002F954E}
-                CoTaskMemFree(pszPath);
+                if (FAILED(StringCchCopyW(buffer, MAX_PATH_EX, filePath)))
+                    buffer[0] = L'\0';
+            }
+            else
+            {
+                ATL::CComHeapPtr<WCHAR> parsingPath;
+                if (SUCCEEDED(shellItem->GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING, &parsingPath)) && parsingPath)
+                {
+                    bool isPureClsid = wcslen(parsingPath) == 40 && parsingPath[0] == L':' && parsingPath[1] == L':' && parsingPath[2] == L'{' && parsingPath[39] == L'}';
+                    if (isPureClsid)
+                    {
+                        if (FAILED(StringCchCopyW(buffer, MAX_PATH_EX, parsingPath)))
+                            buffer[0] = L'\0';
+                    }
+                    else
+                        FormatVirtualItem(shellItem, pidlFull, parsingPath, buffer);
+                }
             }
         }
 
@@ -154,7 +259,25 @@ bool HelperMethods::IsCursorActivated(HWND hwnd)
     GUITHREADINFO gti = { sizeof gti };
     GetGUIThreadInfo(tId, &gti);
 
-    return gti.flags || gti.hwndCaret || IsListaryToolbarVisible();
+    return gti.flags || IsCaretValid(gti) || IsListaryToolbarVisible();
+}
+
+// GetGUIThreadInfo may report a caret owned by a hidden console window of another process,
+// and on some Windows builds keeps reporting it even after that window is destroyed.
+// Such a caret does not mean the user is editing text in the foreground window.
+bool HelperMethods::IsCaretValid(const GUITHREADINFO& gti)
+{
+    if (!gti.hwndCaret || !IsWindowVisible(gti.hwndCaret))
+        return false;
+
+    if (!gti.hwndActive)
+        return true;
+
+    DWORD caretPid = 0, activePid = 0;
+    GetWindowThreadProcessId(gti.hwndCaret, &caretPid);
+    GetWindowThreadProcessId(gti.hwndActive, &activePid);
+
+    return caretPid == activePid;
 }
 
 bool HelperMethods::IsUWP()
@@ -166,7 +289,15 @@ bool HelperMethods::IsUWP()
         return false;
 
     UINT32 pn = 0;
-    return pGCPFN(&pn, nullptr) == ERROR_INSUFFICIENT_BUFFER;
+    if (pGCPFN(&pn, nullptr) != ERROR_INSUFFICIENT_BUFFER || pn == 0 || pn > 1024)
+        return false;
+
+    WCHAR name[1024];
+    if (pGCPFN(&pn, name) != ERROR_SUCCESS)
+        return false;
+
+    // Sparse shell identity stays a normal desktop app. Only the Store package is UWP.
+    return _wcsnicmp(name, L"21090PaddyXu.QuickLook_", 24) == 0;
 }
 
 HWND HelperMethods::GetFocusedControl()
@@ -178,7 +309,7 @@ HWND HelperMethods::GetFocusedControl()
 
     auto* hwnd = GetFocus();
 
-     AttachThreadInput(GetCurrentThreadId(), tid, FALSE);
+    AttachThreadInput(GetCurrentThreadId(), tid, FALSE);
 
     return hwnd;
 }

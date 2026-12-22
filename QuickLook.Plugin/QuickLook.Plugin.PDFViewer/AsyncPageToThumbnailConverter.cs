@@ -26,8 +26,18 @@ namespace QuickLook.Plugin.PDFViewer;
 
 internal class AsyncPageToThumbnailConverter : IMultiValueConverter
 {
-    private static readonly BitmapImage Loading =
-        new(new Uri("pack://application:,,,/QuickLook.Plugin.PdfViewer;component/Resources/loading.png"));
+    // Lazy so startup warmup can JIT Convert without constructing a thread-affine BitmapImage.
+    // Freeze makes the placeholder usable from the UI thread and from Task.Run.
+    private static readonly Lazy<BitmapImage> LoadingImage = new(static () =>
+    {
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.UriSource = new Uri("pack://application:,,,/QuickLook.Plugin.PdfViewer;component/Resources/loading.png");
+        image.EndInit();
+        image.Freeze();
+        return image;
+    });
 
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
@@ -45,7 +55,7 @@ internal class AsyncPageToThumbnailConverter : IMultiValueConverter
         {
             try
             {
-                if (handle is null || thisPdfViewer is null) return Loading;
+                if (handle is null || thisPdfViewer is null) return LoadingImage.Value;
                 return thisPdfViewer.Dispatcher.Invoke(() =>
                 {
                     return handle.RenderThumbnail(pageId);
@@ -53,11 +63,11 @@ internal class AsyncPageToThumbnailConverter : IMultiValueConverter
             }
             catch (Exception)
             {
-                return Loading;
+                return LoadingImage.Value;
             }
         });
 
-        return new NotifyTaskCompletion<BitmapSource>(task, Loading);
+        return new NotifyTaskCompletion<BitmapSource>(task, LoadingImage.Value);
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)

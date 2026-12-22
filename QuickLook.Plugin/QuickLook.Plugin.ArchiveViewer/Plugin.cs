@@ -31,8 +31,8 @@ namespace QuickLook.Plugin.ArchiveViewer;
 
 public sealed partial class Plugin : IViewer, IMoreMenu
 {
-    private static readonly string[] _extensions =
-    [
+    private static readonly HashSet<string> _extensions = new(StringComparer.OrdinalIgnoreCase)
+    {
         // List of supported archive file extensions
         ".asar",    // Electron archive (used to package Electron app resources)
         ".7z",      // 7-Zip compressed archive (uses LZMA/LZMA2 compression)
@@ -60,10 +60,7 @@ public sealed partial class Plugin : IViewer, IMoreMenu
         // List of supported compound file binary file extensions
         ".cfb",     // Compound File Binary format (used by older Microsoft Office files)
         ".eif",     // QQ emoji file (Compound File Binary format)
-
-        // List of supported chromium resource package file extensions
-        ".pak",     // Chromium resource package file v5, used by Chromium-based applications (e.g., Google Chrome)
-    ];
+    };
 
     private IDisposable _panel;
     private string _path;
@@ -100,7 +97,8 @@ public sealed partial class Plugin : IViewer, IMoreMenu
             return false;
         }
 
-        if (path.EndsWith(".pak", StringComparison.OrdinalIgnoreCase))
+        var extension = Path.GetExtension(path);
+        if (extension.Equals(".pak", StringComparison.OrdinalIgnoreCase))
         {
             // Chromium PAK files usually start with header as version
             try
@@ -121,7 +119,7 @@ public sealed partial class Plugin : IViewer, IMoreMenu
             return false;
         }
 
-        return _extensions.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase));
+        return _extensions.Contains(extension);
     }
 
     public void Prepare(string path, ContextObject context)

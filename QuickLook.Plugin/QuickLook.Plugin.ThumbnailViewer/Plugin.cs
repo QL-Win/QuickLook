@@ -17,10 +17,9 @@
 
 using QuickLook.Common.Plugin;
 using QuickLook.Plugin.ImageViewer;
+using QuickLook.Plugin.ThumbnailViewer.Providors;
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -29,18 +28,6 @@ namespace QuickLook.Plugin.ThumbnailViewer;
 
 public sealed class Plugin : IViewer
 {
-    private static readonly HashSet<string> WellKnownExtensions = new(
-    [
-        ".cdr", // CorelDraw
-        ".fig", // Figma
-        ".kra", // Krita
-        ".pdn", // Paint.NET
-        ".pip", ".pix", // Pixso
-        ".sketch", // Sketch
-        ".xd", // AdobeXD
-        ".xmind", // XMind
-    ]);
-
     private ImagePanel _ip;
 
     public int Priority => 0;
@@ -51,7 +38,13 @@ public sealed class Plugin : IViewer
 
     public bool CanHandle(string path)
     {
-        return !Directory.Exists(path) && WellKnownExtensions.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase));
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        if (CraftProvider.Supports(extension))
+            return !Directory.Exists(path) && CraftProvider.HasPreview(path);
+
+        return !Directory.Exists(path)
+            && Path.GetExtension(path).ToLowerInvariant() is
+                ".cdr" or ".fig" or ".kra" or ".pdn" or ".pip" or ".pix" or ".sketch" or ".xd" or ".xmind";
     }
 
     public void Prepare(string path, ContextObject context)
@@ -73,7 +66,7 @@ public sealed class Plugin : IViewer
         {
             using Stream imageData = Handler.ViewImage(path);
 
-            if (imageData is null) return;
+            if (imageData is null) { context.IsBusy = false; return; }
 
             BitmapImage bitmap = imageData.ReadAsBitmapImage();
 

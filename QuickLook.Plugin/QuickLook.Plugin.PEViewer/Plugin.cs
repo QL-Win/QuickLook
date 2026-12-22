@@ -18,22 +18,12 @@
 using QuickLook.Common.Plugin;
 using System;
 using System.IO;
-using System.Linq;
 using System.Windows;
 
 namespace QuickLook.Plugin.PEViewer;
 
 public sealed class Plugin : IViewer
 {
-    private static readonly string[] _extensions =
-    [
-        ".exe", ".sys", ".scr", ".ocx", ".cpl",  ".bpl",
-        ".dll", ".winmd", ".ax", ".drv", ".vxd",
-        ".mui", ".mun",
-        ".tlb",
-        ".efi", ".mz",
-    ];
-
     private PEInfoPanel _ip;
     private string _path;
 
@@ -45,7 +35,11 @@ public sealed class Plugin : IViewer
 
     public bool CanHandle(string path)
     {
-        return !Directory.Exists(path) && _extensions.Any(path.ToLower().EndsWith);
+        return !Directory.Exists(path)
+            && Path.GetExtension(path).ToLowerInvariant() is
+                ".exe" or ".sys" or ".scr" or ".ocx" or ".cpl" or ".bpl"
+                or ".dll" or ".winmd" or ".ax" or ".drv" or ".vxd"
+                or ".mui" or ".mun" or ".tlb" or ".efi" or ".mz";
     }
 
     public void Prepare(string path, ContextObject context)

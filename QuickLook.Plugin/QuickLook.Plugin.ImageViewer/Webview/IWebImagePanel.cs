@@ -21,5 +21,10 @@ namespace QuickLook.Plugin.ImageViewer.Webview;
 
 public interface IWebImagePanel : IDisposable
 {
+    /// <summary>
+    /// Whether the panel clears ContextObject.IsBusy itself when loading finishes.
+    /// </summary>
+    public bool ManagesBusyState { get; }
+
     public void Preview(string path);
 }

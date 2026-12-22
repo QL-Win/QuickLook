@@ -22,7 +22,6 @@ using QuickLook.Common.Plugin;
 using QuickLook.Plugin.ELFViewer.InfoPanels;
 using System;
 using System.IO;
-using System.Linq;
 using System.Windows;
 
 namespace QuickLook.Plugin.ELFViewer;
@@ -34,11 +33,6 @@ public sealed class Plugin : IViewer
     /// 0x7F 'E' 'L' 'F'
     /// </summary>
     private static readonly byte[] _magic = [0x7F, 0x45, 0x4C, 0x46];
-
-    private static readonly string[] _extensions =
-    [
-        ".axf", ".bin", ".elf", ".o", ".out", ".prx", ".puff", ".ko", ".mod", ".so",
-    ];
 
     private IInfoPanel _ip;
     private string _path;
@@ -95,11 +89,11 @@ public sealed class Plugin : IViewer
         if (Directory.Exists(path))
             return FileEnum.None;
 
-        var pathLower = Path.GetFileName(path).ToLower();
+        var pathLower = Path.GetFileName(path).ToLowerInvariant();
         var extension = Path.GetExtension(pathLower);
 
         // UImage
-        if (pathLower.EndsWith(".uimage"))
+        if (extension == ".uimage")
         {
             return FileEnum.UImage;
         }
@@ -110,7 +104,7 @@ public sealed class Plugin : IViewer
         }
 
         // Mach-O
-        if (pathLower.EndsWith(".dylib"))
+        if (extension == ".dylib")
         {
             return FileEnum.MachO;
         }
@@ -153,7 +147,8 @@ public sealed class Plugin : IViewer
             // 2. Matches one of the predefined ELF extensions
             // 3. Is a valid Linux versioned shared object (.so.0, .so.1.2, .so.3.4.5)
             return extension == string.Empty
-                || _extensions.Any(pathLower.EndsWith)
+                || extension is ".axf" or ".bin" or ".elf" or ".o" or ".out"
+                    or ".prx" or ".puff" or ".ko" or ".mod" or ".so"
                 || IsVersionedSharedObject(pathLower);
 
             /// <summary>

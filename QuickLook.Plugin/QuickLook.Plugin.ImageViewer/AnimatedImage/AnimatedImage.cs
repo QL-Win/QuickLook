@@ -53,7 +53,7 @@ public class AnimatedImage : Image, IDisposable
 
     private static AnimationProvider InitAnimationProvider(Uri path, MetaProvider meta, ContextObject contextObject)
     {
-        var ext = Path.GetExtension(path.LocalPath).ToLower();
+        var ext = Path.GetExtension(path.LocalPath).ToLowerInvariant();
         var type = Providers.First(p => p.Key.Contains(ext) || p.Key.Contains("*")).Value;
 
         var provider = type.CreateInstance<AnimationProvider>(path, meta, contextObject);
@@ -169,17 +169,21 @@ public class AnimatedImage : Image, IDisposable
                 return;
             }
 
+            // Keep the existing Source (e.g. embedded thumbnail) when full render returns null.
+            if (_.Result == null)
+            {
+                if (firstLoad)
+                {
+                    instance.AnimationFailed?.Invoke(instance,
+                        new Exception("Failed to load image: decoder returned no frame."));
+                }
+                return;
+            }
+
             instance.Source = _.Result;
 
             if (firstLoad)
             {
-                if (_.Result == null)
-                {
-                    instance.AnimationFailed?.Invoke(instance,
-                        new Exception("Failed to load image: decoder returned no frame."));
-                    return;
-                }
-
                 instance.DoZoomToFit?.Invoke(instance, EventArgs.Empty);
                 instance.ImageLoaded?.Invoke(instance, EventArgs.Empty);
             }

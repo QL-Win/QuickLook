@@ -36,6 +36,8 @@ public class WebpagePanel : UserControl
     protected string _fallbackPath;
     protected WebView2 _webView;
 
+    private bool _isHtmlFilePreview;
+
     public string FallbackPath
     {
         get => _fallbackPath;
@@ -50,22 +52,54 @@ public class WebpagePanel : UserControl
             InitializeComponent();
     }
 
+    /// <summary>
+    /// Whether the WebView2 is created with <c>--enable-features=WebContentsForceDark</c>.
+    /// Browser arguments must match per user data folder, so such panels use a separate folder.
+    /// Read from the base constructor; overrides must not depend on derived instance state.
+    /// </summary>
+    protected virtual bool UseWebViewForceDark => false;
+
+    protected static CoreWebView2CreationProperties CreateCreationProperties(bool forceDark)
+    {
+        var properties = new CoreWebView2CreationProperties
+        {
+            UserDataFolder = Path.Combine(
+                SettingHelper.LocalDataPath,
+                forceDark ? @"WebView2_Data_ForceDark\" : @"WebView2_Data\"),
+        };
+
+        if (forceDark)
+            properties.AdditionalBrowserArguments = "--enable-features=WebContentsForceDark";
+
+        return properties;
+    }
+
     protected virtual void InitializeComponent()
     {
         _webView = new WebView2
         {
-            CreationProperties = new CoreWebView2CreationProperties
-            {
-                UserDataFolder = Path.Combine(SettingHelper.LocalDataPath, @"WebView2_Data\"),
-            },
+            CreationProperties = CreateCreationProperties(UseWebViewForceDark),
 
             // Prevent white flash in dark mode
-            DefaultBackgroundColor = OSThemeHelper.AppsUseDarkTheme() ? Color.FromArgb(255, 32, 32, 32) : Color.White,
+            DefaultBackgroundColor = AppThemeHelper.IsDarkMode() ? Color.FromArgb(255, 32, 32, 32) : Color.White,
         };
         _webView.NavigationStarting += Webview_NavigationStarting;
         _webView.NavigationCompleted += WebView_NavigationCompleted;
         _webView.CoreWebView2InitializationCompleted += WebView_CoreWebView2InitializationCompleted;
         Content = _webView;
+    }
+
+    // Other plugins use NavigateToFile directly, including MailViewer for extracted HTML.
+    internal void PreviewFile(string path)
+    {
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        _isHtmlFilePreview = extension is ".htm" or ".html";
+
+        if (extension == ".url")
+            path = Helper.GetUrlPath(path);
+
+        FallbackPath = Path.GetDirectoryName(path);
+        NavigateToFile(path);
     }
 
     public void NavigateToFile(string path)
@@ -108,6 +142,10 @@ public class WebpagePanel : UserControl
         var newUri = new Uri(e.Uri);
         if (newUri == _currentUri) return;
         e.Cancel = true;
+
+        // Meta refresh and script navigation can fire as soon as a local HTML preview loads.
+        if (_isHtmlFilePreview && !e.IsUserInitiated)
+            return;
 
         // Open in default browser
         try
@@ -168,15 +206,75 @@ public class WebpagePanel : UserControl
 
     protected virtual void WebView_NavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
     {
+        if (_webView == null)
+            return;
+
         _webView.DefaultBackgroundColor = Color.White; // Reset to white after page load to match expected default behavior
     }
 
     protected virtual void WebView_CoreWebView2InitializationCompleted(object sender, CoreWebView2InitializationCompletedEventArgs e)
     {
-        if (e.IsSuccess)
+        if (!e.IsSuccess)
         {
-            _webView.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
-            _webView.CoreWebView2.WebResourceRequested += WebView_WebResourceRequested;
+            // Controller creation failed, but the control's window procedure is already
+            // subclassed. The next message marshals a null COM interface and kills the
+            // process (80131506). Dispose and detach it before returning to the pump.
+            var webView = _webView;
+            if (webView is null)
+                return;
+
+            _webView = null;
+
+            webView?.NavigationStarting -= Webview_NavigationStarting;
+            webView?.NavigationCompleted -= WebView_NavigationCompleted;
+            webView?.CoreWebView2InitializationCompleted -= WebView_CoreWebView2InitializationCompleted;
+
+            try
+            {
+                webView.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+
+            Content = CreateDownloadButton();
+
+            try
+            {
+                ProcessHelper.WriteLog($"WebView2 initialization failed: {e.InitializationException}");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+
+            return;
+        }
+
+        if (_webView?.CoreWebView2 == null)
+            return;
+
+        ApplyPreferredColorScheme();
+        _webView.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+        _webView.CoreWebView2.WebResourceRequested += WebView_WebResourceRequested;
+    }
+
+    /// <summary>
+    /// Makes <c>prefers-color-scheme</c> follow the QuickLook theme instead of the Windows one.
+    /// </summary>
+    private void ApplyPreferredColorScheme()
+    {
+        try
+        {
+            _webView.CoreWebView2.Profile.PreferredColorScheme = AppThemeHelper.IsDarkMode()
+                ? CoreWebView2PreferredColorScheme.Dark
+                : CoreWebView2PreferredColorScheme.Light;
+        }
+        catch (Exception e)
+        {
+            // Older WebView2 Runtimes do not expose the profile
+            Debug.WriteLine(e);
         }
     }
 
@@ -241,8 +339,13 @@ public class WebpagePanel : UserControl
 
     public void Dispose()
     {
-        _webView?.Dispose();
+        var webView = _webView;
         _webView = null;
+
+        webView?.NavigationStarting -= Webview_NavigationStarting;
+        webView?.NavigationCompleted -= WebView_NavigationCompleted;
+        webView?.CoreWebView2InitializationCompleted -= WebView_CoreWebView2InitializationCompleted;
+        webView?.Dispose();
     }
 
     private object CreateDownloadButton()

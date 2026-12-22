@@ -18,18 +18,12 @@
 using QuickLook.Common.Plugin;
 using System;
 using System.IO;
-using System.Linq;
 using System.Windows;
 
 namespace QuickLook.Plugin.DumpViewer;
 
 public sealed class Plugin : IViewer
 {
-    private static readonly string[] _extensions =
-    [
-        ".dmp", ".dump", ".mdmp", ".hdmp", ".minidump",
-    ];
-
     private DumpInfoPanel _panel;
 
     public int Priority => 0;
@@ -40,14 +34,7 @@ public sealed class Plugin : IViewer
 
     public bool CanHandle(string path)
     {
-        if (Directory.Exists(path))
-            return false;
-
-        var pathLower = path.ToLowerInvariant();
-        if (!_extensions.Any(pathLower.EndsWith) && !MinidumpReader.IsMinidump(path))
-            return false;
-
-        return MinidumpReader.IsMinidump(path);
+        return !Directory.Exists(path) && MinidumpReader.IsMinidump(path);
     }
 
     public void Prepare(string path, ContextObject context)

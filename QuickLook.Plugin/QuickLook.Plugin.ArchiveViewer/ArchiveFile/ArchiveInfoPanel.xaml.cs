@@ -137,9 +137,11 @@ public partial class ArchiveInfoPanel : UserControl, IDisposable, INotifyPropert
         using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
         // ReaderFactory is slow... so limit its usage
-        string[] useReader = [".tar.gz", ".tgz", ".tar.bz2", ".tar.lz", ".tar.xz"];
-
-        if (useReader.Any(path.ToLower().EndsWith))
+        if (path.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".tar.bz2", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".tar.lz", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".tar.xz", StringComparison.OrdinalIgnoreCase))
         {
             var reader = ReaderFactory.Open(fileStream, new ChardetReaderOptions());
 

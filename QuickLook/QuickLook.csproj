@@ -22,22 +22,6 @@
         <Platforms>AnyCPU;x64;ARM64</Platforms>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x86'">
-        <OutputPath>..\Build\Debug\</OutputPath>
-        <DefineConstants>DEBUG;TRACE</DefineConstants>
-        <DebugSymbols>true</DebugSymbols>
-        <DebugType>full</DebugType>
-        <Prefer32Bit>true</Prefer32Bit>
-    </PropertyGroup>
-
-    <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x86'">
-        <OutputPath>..\Build\Release\</OutputPath>
-        <DefineConstants>TRACE</DefineConstants>
-        <Optimize>true</Optimize>
-        <DebugType>pdbonly</DebugType>
-        <Prefer32Bit>true</Prefer32Bit>
-    </PropertyGroup>
-
     <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|AnyCPU'">
         <OutputPath>..\Build\Debug\</OutputPath>
         <DefineConstants>DEBUG;TRACE</DefineConstants>
@@ -48,12 +32,12 @@
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">
-      <OutputPath>..\Build\Debug\</OutputPath>
-      <DefineConstants>DEBUG;TRACE</DefineConstants>
-      <DebugSymbols>true</DebugSymbols>
-      <DebugType>full</DebugType>
-      <Prefer32Bit>false</Prefer32Bit>
-      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <OutputPath>..\Build\Debug\</OutputPath>
+        <DefineConstants>DEBUG;TRACE</DefineConstants>
+        <DebugSymbols>true</DebugSymbols>
+        <DebugType>full</DebugType>
+        <Prefer32Bit>false</Prefer32Bit>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -75,12 +59,12 @@
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">
-      <OutputPath>..\Build\Release\</OutputPath>
-      <DefineConstants>TRACE</DefineConstants>
-      <Optimize>true</Optimize>
-      <DebugType>pdbonly</DebugType>
-      <Prefer32Bit>false</Prefer32Bit>
-      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <OutputPath>..\Build\Release\</OutputPath>
+        <DefineConstants>TRACE</DefineConstants>
+        <Optimize>true</Optimize>
+        <DebugType>pdbonly</DebugType>
+        <Prefer32Bit>false</Prefer32Bit>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -119,16 +103,20 @@
         <PackageReference Include="System.Runtime.WindowsRuntime" Version="4.7.0">
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.142">
+        <PackageReference Include="MicaSetup.Tools" Version="2.6.3" />
+        <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.161">
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
-        <PackageReference Include="WPF-UI.Violeta" Version="4.3.0.3">
+        <PackageReference Include="WPF-UI.Violeta" Version="4.3.0.25">
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
-        <PackageReference Include="Lib.Harmony" Version="2.4.2">
+        <PackageReference Include="Lib.Harmony" Version="2.4.3">
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
         <PackageReference Include="UnblockZoneIdentifier" Version="1.0.1">
+            <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
+        <PackageReference Include="PureSharpCompress" Version="0.40.0">
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
         <PackageReference Include="System.Memory" Version="4.6.3">
@@ -176,5 +164,36 @@
             <Link>Properties\GitVersion.cs</Link>
         </Compile>
     </ItemGroup>
+
+    <!-- Assembly names of plugins that live in this repository. Generated so a new plugin project is picked up without editing a list. -->
+    <Target Name="GenerateBundledPluginList" BeforeTargets="CoreCompile">
+        <ItemGroup>
+            <_BundledPluginProject Include="$(MSBuildThisFileDirectory)..\QuickLook.Plugin\*\*.csproj" />
+        </ItemGroup>
+        <XmlPeek XmlInputPath="%(_BundledPluginProject.FullPath)" Query="/Project/PropertyGroup/AssemblyName/text()">
+            <Output TaskParameter="Result" ItemName="_BundledPluginAssemblyName" />
+        </XmlPeek>
+        <PropertyGroup>
+            <_BundledPluginListFile>$(IntermediateOutputPath)BundledPluginAssemblies.g.cs</_BundledPluginListFile>
+        </PropertyGroup>
+        <ItemGroup>
+            <_BundledPluginLine Include="// &lt;auto-generated /&gt;" />
+            <_BundledPluginLine Include="using System%3b" />
+            <_BundledPluginLine Include="using System.Collections.Generic%3b" />
+            <_BundledPluginLine Include="namespace QuickLook%3b" />
+            <_BundledPluginLine Include="internal static class BundledPluginAssemblies" />
+            <_BundledPluginLine Include="{" />
+            <_BundledPluginLine Include="    internal static readonly HashSet&lt;string&gt; Names = new(StringComparer.OrdinalIgnoreCase)" />
+            <_BundledPluginLine Include="    {" />
+            <_BundledPluginLine Include="@(_BundledPluginAssemblyName->'        &quot;%(Identity)&quot;,')" />
+            <_BundledPluginLine Include="    }%3b" />
+            <_BundledPluginLine Include="}" />
+        </ItemGroup>
+        <WriteLinesToFile File="$(_BundledPluginListFile)" Lines="@(_BundledPluginLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <ItemGroup>
+            <Compile Include="$(_BundledPluginListFile)" />
+            <FileWrites Include="$(_BundledPluginListFile)" />
+        </ItemGroup>
+    </Target>
 
 </Project>

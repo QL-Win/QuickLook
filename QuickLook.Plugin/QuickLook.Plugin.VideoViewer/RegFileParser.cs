@@ -141,7 +141,7 @@ public class RegFileObject
     }
 
     /// <summary>
-    /// Creates a flat Dictionary using given searcn pattern
+    /// Creates a flat Dictionary using given search pattern
     /// </summary>
     /// <param name="content">The content string to be parsed</param>
     /// <returns>A Dictionary with retrieved keys and remaining content</returns>
@@ -202,7 +202,7 @@ public class RegFileObject
     }
 
     /// <summary>
-    /// Creates a flat Dictionary using given searcn pattern
+    /// Creates a flat Dictionary using given search pattern
     /// </summary>
     /// <param name="content">The content string to be parsed</param>
     /// <returns>A Dictionary with retrieved keys and remaining content</returns>

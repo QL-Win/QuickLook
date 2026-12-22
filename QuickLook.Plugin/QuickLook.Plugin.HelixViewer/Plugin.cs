@@ -17,36 +17,13 @@
 
 using QuickLook.Common.Plugin;
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Windows;
 
 namespace QuickLook.Plugin.HelixViewer;
 
 public sealed class Plugin : IViewer
 {
-    /// <summary>
-    /// <seealso cref="ImporterType"/>
-    /// </summary>
-    private static readonly HashSet<string> WellKnownExtensions = new(
-    [
-        // Default supported by HelixToolkit
-        ".stl", ".obj", ".3ds", ".lwo", ".ply",
-
-        // Extended supported by Assimp
-        ".fbx", ".3mf", ".blend", ".glb", ".gltf", ".dae",
-#if S_DXF
-        ".dxf",
-#endif
-
-        // TBD: MMD (MikuMikuDance)
-        //".pmx",
-
-        // PCD (Point Cloud Data)
-        ".pcd",
-    ]);
-
     private HelixPanel _hp;
 
     public int Priority => -5;
@@ -57,9 +34,7 @@ public sealed class Plugin : IViewer
 
     public bool CanHandle(string path)
     {
-        return !Directory.Exists(path)
-            && WellKnownExtensions.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
-            && Handler.CanHandle(path);
+        return !Directory.Exists(path) && Handler.CanHandle(path);
     }
 
     public void Prepare(string path, ContextObject context)

@@ -18,6 +18,7 @@
 using QuickLook.Common.Annotations;
 using QuickLook.Common.Helpers;
 using QuickLook.Common.Plugin;
+using QuickLook.LAVFilters;
 using QuickLook.MediaInfo;
 using QuickLook.MediaInfo.Core;
 using QuickLook.Plugin.VideoViewer.AudioTrack;
@@ -25,6 +26,7 @@ using QuickLook.Plugin.VideoViewer.LyricTrack;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -32,6 +34,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -50,23 +53,14 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     private DispatcherTimer _lyricTimer;
     private LrcLine[] _lyricLines;
     private MidiPlayer _midiPlayer;
+    private Window _window;
 
     private bool _hasVideo;
     private bool _isPlaying;
     private bool _wasPlaying;
     private bool _shouldLoop;
     private bool _useHardwareAcceleration;
-    private double _playbackSpeed = 1.0d;
-
-    // Preset playback speeds cycled through by the speed button and the +/- hotkeys.
-    private static readonly double[] SpeedPresets = [0.25d, 0.5d, 0.75d, 1.0d, 1.25d, 1.5d, 1.75d, 2.0d];
-
-    // Seek step sizes (in 100ns ticks, same unit as MediaPosition/MediaDuration) used by the
-    // timeline hotkeys: Shift+Left/Right for a short seek, Ctrl+Left/Right for a long seek.
-    // Plain arrow keys are intentionally left untouched: QuickLook's global hotkey dispatcher
-    // already uses them to switch between files in Explorer.
-    private static readonly long ShortSeekTicks = TimeSpan.FromSeconds(5).Ticks;
-    private static readonly long LongSeekTicks = TimeSpan.FromSeconds(30).Ticks;
+    private readonly string _translationFile;
 
     public ViewerPanel(ContextObject context)
     {
@@ -78,8 +72,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
 
         _context = context;
 
-        mediaElement.MediaUriPlayer.LAVFilterDirectory =
-            IntPtr.Size == 8 ? @"LAVFilters-x64\" : @"LAVFilters-x86\";
+        mediaElement.MediaUriPlayer.LAVFilterDirectory = LAVFiltersPaths.Current;
 
         //ShowViedoControlContainer(null, null);
         viewerPanel.PreviewMouseMove += ShowViedoControlContainer;
@@ -95,23 +88,37 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         // Apply persisted HW/SW mode to the underlying player if supported.
         HardwareAccelerationModeChanged(UseHardwareAcceleration);
 
-        string translationFile = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Translations.config");
-        buttonPlayPause.ToolTip = TranslationHelper.Get("BTN_PlayPause", translationFile, failsafe: "Play/Pause");
-        buttonLoop.ToolTip = TranslationHelper.Get("BTN_Loop", translationFile, failsafe: "Loop");
-        buttonHardwareAcceleration.ToolTip = TranslationHelper.Get("BTN_HardwareAcceleration", translationFile, failsafe: "Hardware/Software Decoding");
-        buttonSpeed.ToolTip = TranslationHelper.Get("BTN_Speed", translationFile, failsafe: "Playback Speed (+/- to change, 0 to reset)");
-        buttonMute.ToolTip = TranslationHelper.Get("BTN_Volume", translationFile, failsafe: "Volume");
-        buttonTime.ToolTip = TranslationHelper.Get("BTN_Time", translationFile, failsafe: "Time Elapsed/Remaining");
+        _translationFile = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Translations.config");
+        buttonPlayPause.ToolTip = TranslationHelper.Get("BTN_PlayPause", _translationFile, failsafe: "Play/Pause");
+        buttonLoop.ToolTip = TranslationHelper.Get("BTN_Loop", _translationFile, failsafe: "Loop");
+        UpdateHardwareAccelerationToolTip();
+        playbackSpeedComboBox.ToolTip = TranslationHelper.Get("BTN_PlaybackSpeed", _translationFile, failsafe: "Playback speed");
+        buttonMute.ToolTip = TranslationHelper.Get("BTN_Volume", _translationFile, failsafe: "Volume");
+        buttonTime.ToolTip = TranslationHelper.Get("BTN_Time", _translationFile, failsafe: "Time Elapsed/Remaining");
 
         buttonPlayPause.Click += TogglePlayPause;
         buttonLoop.Click += ToggleShouldLoop;
         buttonHardwareAcceleration.Click += ToggleHardwareAcceleration;
-        buttonSpeed.Click += (_, _) => CycleSpeed(1);
-        buttonSpeed.MouseRightButtonUp += (_, e) =>
+        playbackSpeedComboBox.SetValue(Popup.PlacementProperty, PlacementMode.Top);
+        playbackSpeedComboBox.ItemsSource = new[] { 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2 };
+        playbackSpeedComboBox.SelectedItem = mediaElement.SpeedRatio;
+        playbackSpeedComboBox.SelectionChanged += PlaybackSpeedChanged;
+        playbackSpeedComboBox.DropDownClosed += AutoHideViedoControlContainer;
+        playbackSpeedComboBox.PreviewMouseRightButtonUp += (_, e) =>
         {
-            PlaybackSpeed = 1.0d;
+            playbackSpeedComboBox.SelectedItem = 1d;
             e.Handled = true;
         };
+
+        // Listen on the preview window without taking focus from Explorer.
+        Loaded += (_, _) =>
+        {
+            _window = Window.GetWindow(this);
+            if (_window != null)
+                _window.PreviewKeyDown += OnPlaybackKeyDown;
+        };
+        Unloaded += (_, _) => DetachKeyboardHandler();
+
         buttonTime.Click += (_, _) => buttonTime.Tag = (string)buttonTime.Tag == "Time" ? "Length" : "Time";
         buttonMute.Click += (_, _) => volumeSliderLayer.Visibility = Visibility.Visible;
         volumeSliderLayer.MouseDown += (_, _) => volumeSliderLayer.Visibility = Visibility.Collapsed;
@@ -126,15 +133,14 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
             if (_wasPlaying) mediaElement.Play();
         };
 
-        PreviewMouseWheel += (_, e) => ChangeVolume(e.Delta / 120d * 0.04d);
+        PreviewMouseWheel += (_, e) =>
+        {
+            if (playbackSpeedComboBox.IsDropDownOpen)
+                return;
 
-        // Keyboard hotkeys for seeking the timeline and changing playback speed.
-        // Keep keyboard focus on the panel itself: every child control in this panel
-        // (buttons, sliders) is Focusable="False" by design, so focus otherwise stays
-        // on the host window and PreviewKeyDown here would not fire on it.
-        Focusable = true;
-        Loaded += (_, _) => Focus();
-        PreviewKeyDown += ViewerPanel_PreviewKeyDown;
+            ChangeVolume(e.Delta / 120d * 0.04d);
+            e.Handled = true;
+        };
     }
 
     private partial void LoadAndInsertGlassLayer();
@@ -183,27 +189,6 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         }
     }
 
-    /// <summary>
-    /// The current playback speed multiplier (1.0 = normal speed). Backed by the
-    /// underlying <see cref="mediaElement"/>'s DirectShow SpeedRatio (IMediaSeeking.SetRate).
-    /// </summary>
-    public double PlaybackSpeed
-    {
-        get => _playbackSpeed;
-        set
-        {
-            var clamped = Math.Max(SpeedPresets[0], Math.Min(SpeedPresets[SpeedPresets.Length - 1], value));
-            if (Math.Abs(clamped - _playbackSpeed) < 0.0001d) return;
-
-            _playbackSpeed = clamped;
-
-            if (mediaElement != null)
-                mediaElement.SpeedRatio = _playbackSpeed;
-
-            OnPropertyChanged();
-        }
-    }
-
     public BitmapSource CoverArt
     {
         get => _coverArt;
@@ -218,11 +203,11 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
 
     public void Dispose()
     {
+        DetachKeyboardHandler();
         // old plugin use an int-typed "Volume" config key ranged from 0 to 100. Let's use a new one here.
         SettingHelper.Set("VolumeDouble", LinearVolume, "QuickLook.Plugin.VideoViewer");
         SettingHelper.Set("ShouldLoop", ShouldLoop, "QuickLook.Plugin.VideoViewer");
         SettingHelper.Set("UseHardwareAcceleration", UseHardwareAcceleration, "QuickLook.Plugin.VideoViewer");
-        SettingHelper.Set("PlaybackSpeed", PlaybackSpeed, "QuickLook.Plugin.VideoViewer");
 
         try
         {
@@ -248,10 +233,6 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
 
     private void Panel_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        // Make sure the panel (not the window) owns keyboard focus, so that the
-        // seek/speed hotkeys keep working after the user interacts with the mouse.
-        Focus();
-
         if (e.LeftButton == MouseButtonState.Pressed)
         {
             var wnd = Window.GetWindow(this);
@@ -263,118 +244,6 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         }
     }
 
-    /// <summary>
-    /// Handles keyboard shortcuts for timeline seeking and playback speed.
-    ///
-    /// Plain Left/Right/Up/Down are deliberately NOT used here: QuickLook's global
-    /// low-level keyboard hook (see QuickLook.KeystrokeDispatcher) already reuses those
-    /// keys system-wide to switch between files in Explorer, and it never marks the
-    /// keystroke as handled, so it would still reach this handler too. Using modifier
-    /// combinations avoids fighting over the same keys:
-    ///   Shift+Left / Shift+Right  - seek 5 seconds backward/forward
-    ///   Ctrl+Left  / Ctrl+Right   - seek 30 seconds backward/forward
-    ///   Home / End                - jump to the start/end of the media
-    ///   +/-  (OemPlus/OemMinus)   - increase/decrease playback speed
-    ///   0    (D0/NumPad0)         - reset playback speed to 1.0x
-    /// </summary>
-    private void ViewerPanel_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (mediaElement?.Source == null)
-            return;
-
-        var modifiers = Keyboard.Modifiers;
-
-        switch (e.Key)
-        {
-            case Key.Left when modifiers == ModifierKeys.Shift:
-                Seek(-ShortSeekTicks);
-                e.Handled = true;
-                break;
-
-            case Key.Right when modifiers == ModifierKeys.Shift:
-                Seek(ShortSeekTicks);
-                e.Handled = true;
-                break;
-
-            case Key.Left when modifiers == ModifierKeys.Control:
-                Seek(-LongSeekTicks);
-                e.Handled = true;
-                break;
-
-            case Key.Right when modifiers == ModifierKeys.Control:
-                Seek(LongSeekTicks);
-                e.Handled = true;
-                break;
-
-            case Key.Home when modifiers == ModifierKeys.None:
-                SeekTo(0L);
-                e.Handled = true;
-                break;
-
-            case Key.End when modifiers == ModifierKeys.None:
-                SeekTo(mediaElement.MediaDuration);
-                e.Handled = true;
-                break;
-
-            case Key.OemPlus or Key.Add when modifiers == ModifierKeys.None:
-                CycleSpeed(1);
-                e.Handled = true;
-                break;
-
-            case Key.OemMinus or Key.Subtract when modifiers == ModifierKeys.None:
-                CycleSpeed(-1);
-                e.Handled = true;
-                break;
-
-            case Key.D0 or Key.NumPad0 when modifiers == ModifierKeys.None:
-                PlaybackSpeed = 1.0d;
-                e.Handled = true;
-                break;
-        }
-    }
-
-    /// <summary>Seeks the timeline by a relative amount of 100ns ticks (same unit as MediaPosition).</summary>
-    private void Seek(long deltaTicks)
-    {
-        if (mediaElement == null)
-            return;
-
-        SeekTo(mediaElement.MediaPosition + deltaTicks);
-    }
-
-    /// <summary>Seeks the timeline to an absolute position, clamped to the media's duration.</summary>
-    private void SeekTo(long positionTicks)
-    {
-        if (mediaElement == null)
-            return;
-
-        var duration = mediaElement.MediaDuration;
-        var clamped = duration > 0
-            ? Math.Max(0L, Math.Min(duration, positionTicks))
-            : Math.Max(0L, positionTicks);
-
-        mediaElement.MediaPosition = clamped;
-    }
-
-    /// <summary>Moves the playback speed to the next/previous preset in <see cref="SpeedPresets"/>.</summary>
-    private void CycleSpeed(int direction)
-    {
-        var index = 3; // default: land on 1.0x if the current speed isn't an exact preset match
-        var smallestDelta = double.MaxValue;
-        for (var i = 0; i < SpeedPresets.Length; i++)
-        {
-            var delta = Math.Abs(SpeedPresets[i] - PlaybackSpeed);
-            if (delta < smallestDelta)
-            {
-                smallestDelta = delta;
-                index = i;
-            }
-        }
-
-        index = Math.Max(0, Math.Min(SpeedPresets.Length - 1, index + direction));
-        PlaybackSpeed = SpeedPresets[index];
-    }
-
     public event PropertyChangedEventHandler PropertyChanged;
 
     private void MediaOpened(object o, RoutedEventArgs args)
@@ -383,6 +252,8 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
             return;
 
         HasVideo = mediaElement.HasVideo;
+        if (mediaElement.SpeedRatio != 1d)
+            SyncPlaybackSpeed();
 
         _context.IsBusy = false;
     }
@@ -433,7 +304,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         if (!HasVideo)
             return;
 
-        if (videoControlContainer.IsMouseOver)
+        if (videoControlContainer.IsMouseOver || playbackSpeedComboBox.IsDropDownOpen)
             return;
 
         var hide = (Storyboard)videoControlContainer.FindResource("HideControlStoryboard");
@@ -582,11 +453,118 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         ShouldLoop = !ShouldLoop;
     }
 
+    private void DetachKeyboardHandler()
+    {
+        if (_window == null)
+            return;
+
+        _window.PreviewKeyDown -= OnPlaybackKeyDown;
+        _window = null;
+    }
+
+    private void OnPlaybackKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!IsVisible || playbackSpeedComboBox.IsDropDownOpen ||
+            (mediaElement?.Source == null && _midiPlayer == null) ||
+            (e.OriginalSource != sender && !IsKeyboardFocusWithin))
+            return;
+
+        var modifiers = Keyboard.Modifiers;
+        switch (e.Key)
+        {
+            case Key.Left or Key.Right when modifiers is ModifierKeys.Shift or ModifierKeys.Control:
+                var seconds = modifiers == ModifierKeys.Shift ? 5 : 30;
+                var delta = TimeSpan.FromSeconds(e.Key == Key.Left ? -seconds : seconds);
+                SeekTo((_midiPlayer?.PositionTicks ?? mediaElement.MediaPosition) + delta.Ticks);
+                break;
+            case Key.Home or Key.End when modifiers == ModifierKeys.None:
+                SeekTo(e.Key == Key.Home ? 0 : (long)sliderProgress.Maximum);
+                break;
+            case Key.OemPlus when modifiers is ModifierKeys.None or ModifierKeys.Shift:
+            case Key.Add when modifiers == ModifierKeys.None:
+                if (playbackSpeedComboBox.SelectedIndex < playbackSpeedComboBox.Items.Count - 1)
+                    playbackSpeedComboBox.SelectedIndex++;
+                break;
+            case Key.OemMinus or Key.Subtract when modifiers == ModifierKeys.None:
+                if (playbackSpeedComboBox.SelectedIndex > 0)
+                    playbackSpeedComboBox.SelectedIndex--;
+                break;
+            case Key.D0 or Key.NumPad0 when modifiers == ModifierKeys.None:
+                playbackSpeedComboBox.SelectedItem = 1d;
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+        ShowViedoControlContainer(this, null);
+    }
+
+    private void SeekTo(long ticks)
+    {
+        var duration = (long)sliderProgress.Maximum;
+        if (duration <= 0)
+            return;
+
+        ticks = Math.Max(0, Math.Min(duration, ticks));
+        if (_midiPlayer != null)
+            _midiPlayer.SeekTo(ticks);
+        else
+            mediaElement.MediaPosition = ticks;
+    }
+
+    private void PlaybackSpeedChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (mediaElement == null || playbackSpeedComboBox.SelectedItem is not double rate)
+            return;
+
+        if (_midiPlayer != null)
+        {
+            _midiPlayer.SetSpeed(rate);
+            return;
+        }
+
+        if (rate == mediaElement.SpeedRatio)
+            return;
+
+        mediaElement.SpeedRatio = rate;
+        SyncPlaybackSpeed();
+    }
+
+    private void SyncPlaybackSpeed()
+    {
+        // WPFMediaKit queues SetRate without checking its result. Read back on the same queue.
+        var player = mediaElement.MediaUriPlayer;
+        var requested = mediaElement.SpeedRatio;
+        player.Dispatcher.BeginInvoke(() =>
+        {
+            var actual = player.SpeedRatio;
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (mediaElement == null || mediaElement.SpeedRatio != requested)
+                    return;
+
+                mediaElement.SpeedRatio = playbackSpeedComboBox.Items.Contains(actual) ? actual : 1d;
+                playbackSpeedComboBox.SelectedItem = mediaElement.SpeedRatio;
+            });
+        });
+    }
+
     private void ToggleHardwareAcceleration(object sender, EventArgs e)
     {
         UseHardwareAcceleration = !UseHardwareAcceleration;
         SettingHelper.Set("UseHardwareAcceleration", UseHardwareAcceleration, "QuickLook.Plugin.VideoViewer");
+        UpdateHardwareAccelerationToolTip();
         HardwareAccelerationModeChanged(UseHardwareAcceleration);
+    }
+
+    private void UpdateHardwareAccelerationToolTip()
+    {
+        buttonHardwareAcceleration.ToolTip = UseHardwareAcceleration
+            ? TranslationHelper.Get("BTN_HardwareAcceleration_Hardware", _translationFile,
+                failsafe: "Hardware decoding is on (click to switch to software, automatically falls back to software decoding if unsupported)")
+            : TranslationHelper.Get("BTN_HardwareAcceleration_Software", _translationFile,
+                failsafe: "Software decoding is on (click to switch to hardware)");
     }
 
     private void HardwareAccelerationModeChanged(bool enable)
@@ -619,6 +597,9 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         }
     }
 
+    /// <summary>
+    /// Loads media for playback and applies video rotation from its metadata.
+    /// </summary>
     public void LoadAndPlay(string path, MediaInfoNative info)
     {
         // Detect whether it is other playback formats
@@ -637,17 +618,13 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         UpdateMeta(path, info);
 
         // detect rotation
-        _ = double.TryParse(info?.Get(StreamKind.Video, 0, "Rotation"), out var rotation);
-        // Correct rotation: on some machine the value "90" becomes "90000" by some reason
-        if (rotation > 360d)
-            rotation /= 1e3;
+        _ = double.TryParse(info?.Get(StreamKind.Video, 0, "Rotation"), NumberStyles.Float, CultureInfo.InvariantCulture, out var rotation);
         if (Math.Abs(rotation) > 0.1d)
             mediaElement.LayoutTransform = new RotateTransform(rotation, 0.5d, 0.5d);
 
         mediaElement.Source = new Uri(path);
         // old plugin use an int-typed "Volume" config key ranged from 0 to 100. Let's use a new one here.
         LinearVolume = Math.Max(0d, Math.Min(1d, SettingHelper.Get("VolumeDouble", 1d, "QuickLook.Plugin.VideoViewer")));
-        PlaybackSpeed = SettingHelper.Get("PlaybackSpeed", 1d, "QuickLook.Plugin.VideoViewer");
 
         mediaElement.Play();
     }

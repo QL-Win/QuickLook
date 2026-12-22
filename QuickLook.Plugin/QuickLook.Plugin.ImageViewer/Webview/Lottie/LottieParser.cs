@@ -289,16 +289,11 @@ internal static class LottieParser
         }
         if (char.IsDigit(json[0]) || json[0] == '-')
         {
-            if (json.Contains("."))
-            {
-                double.TryParse(json, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double result);
-                return result;
-            }
-            else
-            {
-                int.TryParse(json, out int result);
-                return result;
-            }
+            if (int.TryParse(json, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int integer))
+                return integer;
+
+            double.TryParse(json, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double result);
+            return result;
         }
         if (json == "true")
             return true;

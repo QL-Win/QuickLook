@@ -121,7 +121,7 @@ public partial class HapInfoPanel : UserControl, IAppInfoPanel
                     else
                     {
                         background.Source = null;
-                        foreground.Source = new BitmapImage(new Uri("pack://application:,,,/QuickLook.Plugin.AppViewer;component/Resources/harmonyos.png"));
+                        foreground.Source = new BitmapImage(new Uri("pack://application:,,,/QuickLook.Plugin.AppViewer;component/Resources/hmos.png"));
                     }
 
                     _context.IsBusy = false;

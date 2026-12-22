@@ -73,6 +73,16 @@ internal class MidiPlayer : IDisposable, INotifyPropertyChanged
         _outputDevice = null;
     }
 
+    public long PositionTicks => ((MetricTimeSpan)_playback.GetCurrentTime(TimeSpanType.Metric)).TotalMicroseconds * 10;
+
+    public void SetSpeed(double rate) => _playback.Speed = rate;
+
+    public void SeekTo(long ticks)
+    {
+        _playback.MoveToTime(new MetricTimeSpan(TimeSpan.FromTicks(ticks)));
+        CurrentTicks = ticks;
+    }
+
     public void LoadAndPlay(string path)
     {
         _midiFile = MidiFile.Read(path);
@@ -131,12 +141,7 @@ internal class MidiPlayer : IDisposable, INotifyPropertyChanged
 
             Point mousePosition = e.GetPosition(_vp.sliderProgress);
             double newValue = mousePosition.X / _vp.sliderProgress.ActualWidth * (_vp.sliderProgress.Maximum - _vp.sliderProgress.Minimum) + _vp.sliderProgress.Minimum;
-            double seekPercent = newValue / _duration.Ticks;
-            long moveTime = (long)(_duration.Ticks * seekPercent);
-            TimeSpan timeSpan = TimeSpan.FromTicks(moveTime);
-
-            _playback?.MoveToTime(new MetricTimeSpan(timeSpan));
-            CurrentTicks = timeSpan.Ticks;
+            SeekTo((long)newValue);
 
             _playback?.Start();
             _vp.buttonPlayPause.Content = FontSymbols.Pause;

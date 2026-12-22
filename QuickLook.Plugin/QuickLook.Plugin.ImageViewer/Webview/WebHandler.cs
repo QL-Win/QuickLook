@@ -22,6 +22,7 @@ using QuickLook.Plugin.ImageViewer.Webview.Excalidraw;
 using QuickLook.Plugin.ImageViewer.Webview.Graphviz;
 using QuickLook.Plugin.ImageViewer.Webview.Lottie;
 using QuickLook.Plugin.ImageViewer.Webview.PlantUml;
+using QuickLook.Plugin.ImageViewer.Webview.SolidWorks;
 using QuickLook.Plugin.ImageViewer.Webview.Svg;
 using QuickLook.Plugin.ImageViewer.Webview.Svga;
 using QuickLook.Plugin.ImageViewer.Webview.Tgs;
@@ -33,35 +34,30 @@ namespace QuickLook.Plugin.ImageViewer.Webview;
 
 internal static class WebHandler
 {
-    public static bool TryCanHandle(string path)
+    public static bool TryCanHandle(string path, string ext)
     {
         if (path.EndsWith(".lottie.json", StringComparison.OrdinalIgnoreCase))
             return true;
 
-        return Path.GetExtension(path).ToLower() switch
+        return ext switch
         {
             ".svg" => SettingHelper.Get("RenderSvgWeb", true, "QuickLook.Plugin.ImageViewer"),
-            ".svga" or ".lottie" => true,
             ".tgs" => TgsDetector.IsValidFile(path), // Check for TGS files
             ".json" => LottieDetector.IsVaildFile(path), // Check for Lottie files
-            ".gv" or ".dot" => true,
-            ".pu" or ".puml" or ".plantuml" or ".wsd" or ".iuml" => true,
-            ".drawio" or ".dio" => true,
-            ".excalidraw" => true,
-            _ => false,
+            _ => IsWebExtension(ext),
         };
     }
 
+    private static bool IsWebExtension(string ext) => ext is
+        ".svg" or ".svga" or ".lottie" or ".tgs" or ".json"
+        or ".gv" or ".dot" or ".pu" or ".puml" or ".plantuml" or ".wsd" or ".iuml"
+        or ".drawio" or ".dio" or ".excalidraw" or ".slddrw";
+
     public static bool TryPrepare(string path, ContextObject context, out IWebMetaProvider metaWeb)
     {
-        string ext = Path.GetExtension(path).ToLower();
+        var ext = Path.GetExtension(path).ToLowerInvariant();
 
-        if (ext == ".svg" || ext == ".svga"
-         || ext == ".lottie" || ext == ".tgs" || ext == ".json"
-         || ext == ".gv" || ext == ".dot"
-         || ext == ".pu" || ext == ".puml" || ext == ".plantuml" || ext == ".wsd" || ext == ".iuml"
-         || ext == ".drawio" || ext == ".dio"
-         || ext == ".excalidraw")
+        if (IsWebExtension(ext))
         {
             if (ext == ".svg")
             {
@@ -75,6 +71,7 @@ internal static class WebHandler
             metaWeb = ext switch
             {
                 ".svg" => new SvgMetaProvider(path),
+                ".slddrw" => new DrawingMetaProvider(),
                 ".svga" => new SvgaMetaProvider(path),
                 ".lottie" or ".json" => new LottieMetaProvider(path),
                 ".tgs" => new TgsMetaProvider(path),
@@ -86,12 +83,13 @@ internal static class WebHandler
             };
             var sizeSvg = metaWeb.GetSize();
 
-            if (!sizeSvg.IsEmpty)
+            if (metaWeb is DrawingMetaProvider)
+                context.SetPreferredSizeFit(new Size(1400, 1000), 0.8d);
+            else if (!sizeSvg.IsEmpty)
                 context.SetPreferredSizeFit(sizeSvg, 0.8d);
             else
                 context.PreferredSize = new Size(800, 600);
 
-            context.Theme = (Themes)SettingHelper.Get("LastTheme", 1, "QuickLook.Plugin.ImageViewer");
             return true;
         }
 
@@ -99,17 +97,9 @@ internal static class WebHandler
         return false;
     }
 
-    public static bool TryView(string path, ContextObject context, IWebMetaProvider metaWeb, out IWebImagePanel ipWeb)
+    public static bool TryView(string path, string ext, ContextObject context, IWebMetaProvider metaWeb, out IWebImagePanel ipWeb)
     {
-        string ext = Path.GetExtension(path).ToLower();
-
-        if (ext == ".svg" || ext == ".svga"
-         || ext == ".lottie" || ext == ".json"
-         || ext == ".tgs"
-         || ext == ".gv" || ext == ".dot"
-         || ext == ".pu" || ext == ".puml" || ext == ".plantuml" || ext == ".wsd" || ext == ".iuml"
-         || ext == ".drawio" || ext == ".dio"
-         || ext == ".excalidraw")
+        if (IsWebExtension(ext))
         {
             if (ext == ".svg")
             {
@@ -123,6 +113,7 @@ internal static class WebHandler
             ipWeb = ext switch
             {
                 ".svg" => new SvgImagePanel(),
+                ".slddrw" => new DrawingPanel(context),
                 ".svga" => new SvgaImagePanel(metaWeb),
                 ".lottie" or ".json" => new LottieImagePanel(),
                 ".tgs" => new TgsImagePanel(),
@@ -142,7 +133,8 @@ internal static class WebHandler
                 ? $"{Path.GetFileName(path)}"
                 : $"{sizeSvg.Width}×{sizeSvg.Height}: {Path.GetFileName(path)}";
 
-            context.IsBusy = false;
+            if (!ipWeb.ManagesBusyState)
+                context.IsBusy = false;
             return true;
         }
 

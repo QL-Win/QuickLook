@@ -21,50 +21,12 @@ using System.Collections.Generic;
 using QuickLook.Plugin.AppViewer.InfoPanels;
 using System;
 using System.IO;
-using System.Linq;
 using System.Windows;
 
 namespace QuickLook.Plugin.AppViewer;
 
 public sealed partial class Plugin : IViewer, IMoreMenu
 {
-    private static readonly string[] _extensions =
-    [
-        // Android
-        ".apk", ".apk.1", // Android Package
-        ".aab", // Android App Bundle
-        //".aar", // Android Archive
-
-        // Windows
-        ".appx", ".appxbundle", // Windows APPX installer
-        ".msi", // Windows MSI installer
-        ".msp", // Windows MSP installer
-        ".msix", ".msixbundle", // Windows MSIX installer
-
-        // macOS
-        ".dmg", // macOS DMG
-
-        // iOS
-        ".ipa", // iOS IPA
-
-        // HarmonyOS
-        ".hap", ".hap.1", // HarmonyOS Package
-        //".har", // HarmonyOS Archive
-
-        // Ubuntu
-        ".ddeb", // Debian Debug Symbol Package
-        ".deb", // Debian Binary Package
-        ".appimage", // AppImage Format
-        ".rpm", // Red Hat Package Manager
-
-        // Others
-        ".wgt", ".wgtu", // UniApp Widget
-
-        // NuGet
-        ".nupkg", // NuGet Package
-        ".snupkg", // NuGet Symbol Package
-    ];
-
     private IAppInfoPanel _ip;
     private string _path;
 
@@ -78,12 +40,26 @@ public sealed partial class Plugin : IViewer, IMoreMenu
 
     public bool CanHandle(string path)
     {
-        return !Directory.Exists(path) && _extensions.Any(path.ToLower().EndsWith);
+        if (Directory.Exists(path))
+            return false;
+
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        if (extension == ".1")
+            return path.EndsWith(".apk.1", StringComparison.OrdinalIgnoreCase)
+                || path.EndsWith(".hap.1", StringComparison.OrdinalIgnoreCase);
+
+        return extension is ".apk" or ".aab" // Android
+            or ".appx" or ".appxbundle" or ".msi" or ".msp" or ".msix" or ".msixbundle" // Windows
+            or ".dmg" or ".ipa" // macOS and iOS
+            or ".hap" // HarmonyOS
+            or ".ddeb" or ".deb" or ".appimage" or ".rpm" // Linux
+            or ".wgt" or ".wgtu" // UniApp
+            or ".nupkg" or ".snupkg"; // NuGet
     }
 
     public void Prepare(string path, ContextObject context)
     {
-        context.PreferredSize = Path.GetExtension(ConfirmPath(path)).ToLower() switch
+        context.PreferredSize = Path.GetExtension(ConfirmPath(path)).ToLowerInvariant() switch
         {
             ".apk" or ".aab" => new Size { Width = 600, Height = 510 },
             ".ipa" => new Size { Width = 560, Height = 510 },
@@ -108,7 +84,7 @@ public sealed partial class Plugin : IViewer, IMoreMenu
     public void View(string path, ContextObject context)
     {
         _path = path;
-        _ip = Path.GetExtension(ConfirmPath(path)).ToLower() switch
+        _ip = Path.GetExtension(ConfirmPath(path)).ToLowerInvariant() switch
         {
             ".apk" or ".aab" => new ApkInfoPanel(context),
             ".ipa" => new IpaInfoPanel(context),

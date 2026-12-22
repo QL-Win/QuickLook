@@ -195,10 +195,21 @@
                     </Button.Style>
                 </Button>
                 <Button x:Name="buttonHardwareAcceleration"
+                        Width="42"
+                        Height="22"
+                        MinWidth="0"
+                        MinHeight="0"
+                        Margin="2,0,0,0"
+                        Padding="0"
+                        VerticalAlignment="Center"
+                        Cursor="Hand"
                         DockPanel.Dock="Left"
-                        Style="{StaticResource HardwareAccelerationButtonStyle}"
-                        ToolTip="Hardware/Software Decoding"
-                        Visibility="{Binding HasVideo, ElementName=viewerPanel, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        Focusable="False"
+                        FontSize="11"
+                        FontWeight="SemiBold"
+                        ToolTip="Software decoding is on (click to switch to hardware)"
+                        Visibility="{Binding HasVideo, ElementName=viewerPanel, Converter={StaticResource BooleanToVisibilityConverter}}"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
                     <TextBlock VerticalAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -212,13 +223,20 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </Button>
-                <Button x:Name="buttonSpeed"
-                        DockPanel.Dock="Left"
-                        Style="{StaticResource SpeedButtonStyle}"
-                        ToolTip="Playback Speed (+/- to change, 0 to reset)">
-                    <TextBlock VerticalAlignment="Center"
-                               Text="{Binding PlaybackSpeed, ElementName=viewerPanel, StringFormat={}{0:0.##}x}" />
-                </Button>
+                <ComboBox x:Name="playbackSpeedComboBox"
+                          Width="68"
+                          Height="22"
+                          MinWidth="0"
+                          MinHeight="0"
+                          Margin="6,0,0,0"
+                          Padding="6,0,0,0"
+                          VerticalAlignment="Center"
+                          VerticalContentAlignment="Center"
+                          DockPanel.Dock="Left"
+                          FontSize="11"
+                          FontWeight="SemiBold"
+                          ItemStringFormat="{}{0:0.##}×"
+                          TextBlock.TextAlignment="Center" />
                 <Button x:Name="buttonMute"
                         DockPanel.Dock="Right"
                         ToolTip="Volume">
