@@ -192,6 +192,7 @@ Update not completed yet...
 - `.raf` (Fujifilm RAW image)
 - `.raw` (Generic RAW image)
 - `.rw2`, `.rwl`, `.rwz` (Panasonic/Leica RAW image)
+- `.slddrw` (SOLIDWORKS drawing, requires WebView2)
 - `.sr2`, `.srf`, `.srw` (Sony RAW image)
 - `.svg`, `.svgz` (Scalable Vector Graphics)
 - `.svga` (SVGA animation)

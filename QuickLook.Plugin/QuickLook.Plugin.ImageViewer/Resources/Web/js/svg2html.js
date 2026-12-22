@@ -19,7 +19,8 @@
  * - No animation during pan, smooth animation during zoom/fit
  */
 class SvgViewer {
-    constructor() {
+    constructor(drawing = false) {
+        this.drawing = drawing;
         // Initial scale and scale limits
         this.scale = 1;
         this.minScale = 0.1;
@@ -97,7 +98,7 @@ class SvgViewer {
         const scaleX = containerRect.width / this.viewBoxWidth;
         const scaleY = containerRect.height / this.viewBoxHeight;
 
-        return Math.min(scaleX, scaleY, 1); // Never upscale by default
+        return Math.min(scaleX, scaleY, this.drawing ? this.maxScale : 1);
     }
 
     /**
@@ -243,23 +244,40 @@ class SvgViewer {
      * Render SVG file.
      * @async
      */
-    async render() {
-        const rawSvg = await chrome.webview.hostObjects.external.GetSvgContent();
+    async render(rawSvg) {
+        rawSvg ??= await chrome.webview.hostObjects.external.GetSvgContent();
+        const firstRender = !this.svgElement;
         const parser = new DOMParser();
         const doc = parser.parseFromString(rawSvg, 'image/svg+xml');
         this.svgElement = doc.documentElement;
 
         // Fix SVG size and get viewBox dimensions
         this.fixSvgSize(this.svgElement);
+        if (this.drawing) {
+            // Sheet viewBox units are millimetres. Use the same units for
+            // layout and panning, then fit the paper to the preview window.
+            this.svgElement.style.width = this.viewBoxWidth + 'px';
+            this.svgElement.style.height = this.viewBoxHeight + 'px';
+            this.svgElement.style.display = 'block';
+            this.wrapper.style.flexShrink = '0';
+            this.minScale = Math.min(0.1, this.computeBaseScale());
+        }
 
         this.wrapper.innerHTML = '';
         this.wrapper.appendChild(this.svgElement);
 
         this.fitToWindow();
-        this.bindEvents();
-        this.updateTransform();
+        if (firstRender) this.bindEvents();
     }
 }
 
 // Create the SVG viewer and render
-new SvgViewer().render();
+if (location.hostname === 'quicklook-drawing') {
+    const viewer = new SvgViewer(true);
+    chrome.webview.addEventListener('message', event => viewer.render(event.data));
+    window.addEventListener('resize', () => {
+        if (viewer.svgElement) viewer.fitToWindow();
+    });
+} else {
+    new SvgViewer().render();
+}

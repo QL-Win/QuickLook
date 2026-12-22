@@ -22,6 +22,7 @@ using QuickLook.Plugin.ImageViewer.Webview.Excalidraw;
 using QuickLook.Plugin.ImageViewer.Webview.Graphviz;
 using QuickLook.Plugin.ImageViewer.Webview.Lottie;
 using QuickLook.Plugin.ImageViewer.Webview.PlantUml;
+using QuickLook.Plugin.ImageViewer.Webview.SolidWorks;
 using QuickLook.Plugin.ImageViewer.Webview.Svg;
 using QuickLook.Plugin.ImageViewer.Webview.Svga;
 using QuickLook.Plugin.ImageViewer.Webview.Tgs;
@@ -50,7 +51,7 @@ internal static class WebHandler
     private static bool IsWebExtension(string ext) => ext is
         ".svg" or ".svga" or ".lottie" or ".tgs" or ".json"
         or ".gv" or ".dot" or ".pu" or ".puml" or ".plantuml" or ".wsd" or ".iuml"
-        or ".drawio" or ".dio" or ".excalidraw";
+        or ".drawio" or ".dio" or ".excalidraw" or ".slddrw";
 
     public static bool TryPrepare(string path, ContextObject context, out IWebMetaProvider metaWeb)
     {
@@ -70,6 +71,7 @@ internal static class WebHandler
             metaWeb = ext switch
             {
                 ".svg" => new SvgMetaProvider(path),
+                ".slddrw" => new DrawingMetaProvider(),
                 ".svga" => new SvgaMetaProvider(path),
                 ".lottie" or ".json" => new LottieMetaProvider(path),
                 ".tgs" => new TgsMetaProvider(path),
@@ -81,7 +83,9 @@ internal static class WebHandler
             };
             var sizeSvg = metaWeb.GetSize();
 
-            if (!sizeSvg.IsEmpty)
+            if (metaWeb is DrawingMetaProvider)
+                context.SetPreferredSizeFit(new Size(1400, 1000), 0.8d);
+            else if (!sizeSvg.IsEmpty)
                 context.SetPreferredSizeFit(sizeSvg, 0.8d);
             else
                 context.PreferredSize = new Size(800, 600);
@@ -109,6 +113,7 @@ internal static class WebHandler
             ipWeb = ext switch
             {
                 ".svg" => new SvgImagePanel(),
+                ".slddrw" => new DrawingPanel(context),
                 ".svga" => new SvgaImagePanel(metaWeb),
                 ".lottie" or ".json" => new LottieImagePanel(),
                 ".tgs" => new TgsImagePanel(),
@@ -128,7 +133,8 @@ internal static class WebHandler
                 ? $"{Path.GetFileName(path)}"
                 : $"{sizeSvg.Width}×{sizeSvg.Height}: {Path.GetFileName(path)}";
 
-            context.IsBusy = false;
+            if (!ipWeb.ManagesBusyState)
+                context.IsBusy = false;
             return true;
         }
 
