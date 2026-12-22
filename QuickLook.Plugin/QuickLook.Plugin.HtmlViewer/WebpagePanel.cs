@@ -47,10 +47,40 @@ public class WebpagePanel : UserControl
     public WebpagePanel()
     {
         if (!Helper.IsWebView2Available())
+        {
             Content = CreateDownloadButton();
-        else
-            InitializeComponent();
+            return;
+        }
+
+        InitializeComponent();
+
+        // The controller may have been created before the panel was part of a laid-out window;
+        // re-assert the rasterization scale once the window is known. See
+        // SyncRasterizationScaleWithWindowDpi for why this is needed.
+        Loaded += WebpagePanel_Loaded;
     }
+
+    private Window _hostWindow;
+
+    private void WebpagePanel_Loaded(object sender, RoutedEventArgs e)
+    {
+        SyncRasterizationScaleWithWindowDpi();
+
+        // Follow live DPI changes of the host window while the panel is loaded
+        var hostWindow = Window.GetWindow(this);
+        if (ReferenceEquals(_hostWindow, hostWindow))
+            return;
+
+        if (_hostWindow != null)
+            _hostWindow.DpiChanged -= HostWindow_DpiChanged;
+
+        _hostWindow = hostWindow;
+
+        if (_hostWindow != null)
+            _hostWindow.DpiChanged += HostWindow_DpiChanged;
+    }
+
+    private void HostWindow_DpiChanged(object sender, DpiChangedEventArgs e) => SyncRasterizationScaleWithWindowDpi();
 
     /// <summary>
     /// Whether the WebView2 is created with <c>--enable-features=WebContentsForceDark</c>.
@@ -258,6 +288,52 @@ public class WebpagePanel : UserControl
         ApplyPreferredColorScheme();
         _webView.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
         _webView.CoreWebView2.WebResourceRequested += WebView_WebResourceRequested;
+        SyncRasterizationScaleWithWindowDpi();
+    }
+
+    // The WebView2 WPF wrapper does not expose its CoreWebView2Controller. It is needed to
+    // correct the rasterization scale, see SyncRasterizationScaleWithWindowDpi.
+    private static readonly PropertyInfo WebView2ControllerProperty =
+        typeof(WebView2).GetProperty("CoreWebView2Controller", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    private static readonly PropertyInfo ControllerRasterizationScaleProperty =
+        WebView2ControllerProperty?.PropertyType.GetProperty("RasterizationScale");
+
+    /// <summary>
+    /// The WebView2 controller picks its rasterization scale from the monitor DPI when it is
+    /// created. When Windows display scaling changes between previews, a freshly created
+    /// controller can keep the default 1.0 scale while the WPF window already runs at the new
+    /// DPI, so the page renders smaller than the window (QL-Win/QuickLook#1956). Re-assert the
+    /// scale the window actually uses, right after initialization and whenever the host window's
+    /// DPI changes.
+    /// </summary>
+    private void SyncRasterizationScaleWithWindowDpi()
+    {
+        if (_webView?.CoreWebView2 == null ||
+            WebView2ControllerProperty == null || ControllerRasterizationScaleProperty == null)
+            return;
+
+        var dpiScale = PresentationSource.FromVisual(_webView)?.CompositionTarget?.TransformToDevice.M11 ?? 0;
+        if (dpiScale <= 0)
+            return;
+
+        try
+        {
+            var controller = WebView2ControllerProperty.GetValue(_webView);
+            if (controller == null)
+                return;
+
+            var current = (double)ControllerRasterizationScaleProperty.GetValue(controller);
+            if (Math.Abs(current - dpiScale) < 0.01)
+                return;
+
+            ControllerRasterizationScaleProperty.SetValue(controller, dpiScale);
+        }
+        catch (Exception e)
+        {
+            // Older WebView2 runtimes do not expose the controller's rasterization scale
+            Debug.WriteLine(e);
+        }
     }
 
     /// <summary>
@@ -339,6 +415,12 @@ public class WebpagePanel : UserControl
 
     public void Dispose()
     {
+        if (_hostWindow != null)
+        {
+            _hostWindow.DpiChanged -= HostWindow_DpiChanged;
+            _hostWindow = null;
+        }
+
         var webView = _webView;
         _webView = null;
 
