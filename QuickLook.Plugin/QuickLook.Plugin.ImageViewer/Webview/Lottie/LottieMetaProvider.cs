@@ -15,7 +15,9 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 
@@ -42,11 +44,12 @@ public class LottieMetaProvider(string path) : IWebMetaProvider
         {
             var jsonString = LottieExtractor.GetJsonContent(_path);
             var jsonLottie = LottieParser.Parse<Dictionary<string, object>>(jsonString);
+            var culture = CultureInfo.InvariantCulture;
 
-            if (jsonLottie.ContainsKey("w")
-             && jsonLottie.ContainsKey("h")
-             && double.TryParse(jsonLottie["w"].ToString(), out double width)
-             && double.TryParse(jsonLottie["h"].ToString(), out double height))
+            if (jsonLottie.TryGetValue("w", out var w)
+             && jsonLottie.TryGetValue("h", out var h)
+             && double.TryParse(Convert.ToString(w, culture), NumberStyles.Float, culture, out double width)
+             && double.TryParse(Convert.ToString(h, culture), NumberStyles.Float, culture, out double height))
             {
                 return _size = new Size(width, height);
             }

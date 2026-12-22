@@ -17,6 +17,7 @@
 
 using System;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace QuickLook.Helpers;
@@ -135,21 +136,9 @@ public class CommandLineParser
 
     public double? GetValueDouble(string key)
     {
-        double? ret = null;
-
-        try
-        {
-            string value = Values[key];
-
-            if (!string.IsNullOrEmpty(value))
-            {
-                ret = Convert.ToDouble(value);
-            }
-        }
-        catch
-        {
-        }
-        return ret;
+        return key != null && double.TryParse(Values[key], NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            ? value
+            : null;
     }
 
     public bool IsValueBoolean(string key)

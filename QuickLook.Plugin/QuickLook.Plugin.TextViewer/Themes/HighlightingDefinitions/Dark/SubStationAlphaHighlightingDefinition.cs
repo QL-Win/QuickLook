@@ -21,6 +21,7 @@ using ICSharpCode.AvalonEdit.Rendering;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 
@@ -475,7 +476,7 @@ public class SubStationAlphaHighlightingDefinition : DarkHighlightingDefinition
 
         private ValueType DetecteType(string input)
         {
-            if (double.TryParse(input, out _))
+            if (double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
                 return ValueType.Numeric;
 
             return ValueType.String;

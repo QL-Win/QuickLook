@@ -20,6 +20,7 @@ using ICSharpCode.AvalonEdit.Highlighting;
 using ICSharpCode.AvalonEdit.Rendering;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 
@@ -338,7 +339,7 @@ public class YAMLHighlightingDefinition : LightHighlightingDefinition
 
         private ValueType DetecteType(string input)
         {
-            if (double.TryParse(input, out _))
+            if (double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
                 return ValueType.Numeric;
 
             if (bool.TryParse(input, out _))
@@ -413,7 +414,8 @@ public class YAMLHighlightingDefinition : LightHighlightingDefinition
                         string token = input.Substring(start, index - start);
                         result.Add(new InlineText(token, aoSymbol switch
                         {
-                            '[' => double.TryParse(token, out _) ? InlineType.ValueNumeric : InlineType.ValueString,
+                            '[' => double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out _)
+                                ? InlineType.ValueNumeric : InlineType.ValueString,
                             '{' or _ => prevSymbol switch
                             {
                                 ':' => InlineType.ValueNumeric,
