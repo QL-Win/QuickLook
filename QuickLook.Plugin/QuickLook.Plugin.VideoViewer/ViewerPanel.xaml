@@ -195,10 +195,21 @@
                     </Button.Style>
                 </Button>
                 <Button x:Name="buttonHardwareAcceleration"
+                        Width="42"
+                        Height="22"
+                        MinWidth="0"
+                        MinHeight="0"
+                        Margin="2,0,0,0"
+                        Padding="0"
+                        VerticalAlignment="Center"
+                        Cursor="Hand"
                         DockPanel.Dock="Left"
-                        Style="{StaticResource HardwareAccelerationButtonStyle}"
+                        Focusable="False"
+                        FontSize="11"
+                        FontWeight="SemiBold"
                         ToolTip="Software decoding is on (click to switch to hardware)"
-                        Visibility="{Binding HasVideo, ElementName=viewerPanel, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        Visibility="{Binding HasVideo, ElementName=viewerPanel, Converter={StaticResource BooleanToVisibilityConverter}}"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
                     <TextBlock VerticalAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
