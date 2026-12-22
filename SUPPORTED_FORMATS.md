@@ -293,11 +293,17 @@ Update not completed yet...
 
 ### Thumbnail/Design files
 - `.cdr` (CorelDRAW project file)
+- `.designcraft`, `.dcdoc` (DesignCraft document, requires an embedded preview)
 - `.fig` (Figma project file)
+- `.figcraft` (FigCraft project file, requires an embedded preview)
 - `.kra` (Krita project file)
+- `.pcraft` (PhotoCraft project file, requires an embedded preview)
 - `.pdn` (Paint.NET project file)
 - `.pip`, `.pix` (Pixso project file)
 - `.sketch` (Sketch project file)
+- `.tcraft` (TextureCraft project file, requires an embedded preview)
+- `.vctemplate` (VectorCraft template, requires an embedded preview)
+- `.vectorcraft`, `.drawcraft` (VectorCraft project file, requires an embedded preview)
 - `.xd` (Adobe XD project file)
 - `.xmind` (XMind mind map file)
 
