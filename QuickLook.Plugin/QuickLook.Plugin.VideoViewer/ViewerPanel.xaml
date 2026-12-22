@@ -236,8 +236,7 @@
                           FontSize="11"
                           FontWeight="SemiBold"
                           ItemStringFormat="{}{0:0.##}×"
-                          TextBlock.TextAlignment="Center"
-                          Visibility="{Binding HasVideo, ElementName=viewerPanel, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                          TextBlock.TextAlignment="Center" />
                 <Button x:Name="buttonMute"
                         DockPanel.Dock="Right"
                         ToolTip="Volume">

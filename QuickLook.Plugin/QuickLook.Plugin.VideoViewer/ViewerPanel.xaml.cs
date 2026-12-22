@@ -53,6 +53,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     private DispatcherTimer _lyricTimer;
     private LrcLine[] _lyricLines;
     private MidiPlayer _midiPlayer;
+    private Window _window;
 
     private bool _hasVideo;
     private bool _isPlaying;
@@ -99,10 +100,25 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         buttonLoop.Click += ToggleShouldLoop;
         buttonHardwareAcceleration.Click += ToggleHardwareAcceleration;
         playbackSpeedComboBox.SetValue(Popup.PlacementProperty, PlacementMode.Top);
-        playbackSpeedComboBox.ItemsSource = new[] { 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2 };
+        playbackSpeedComboBox.ItemsSource = new[] { 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2 };
         playbackSpeedComboBox.SelectedItem = mediaElement.SpeedRatio;
         playbackSpeedComboBox.SelectionChanged += PlaybackSpeedChanged;
         playbackSpeedComboBox.DropDownClosed += AutoHideViedoControlContainer;
+        playbackSpeedComboBox.PreviewMouseRightButtonUp += (_, e) =>
+        {
+            playbackSpeedComboBox.SelectedItem = 1d;
+            e.Handled = true;
+        };
+
+        // Listen on the preview window without taking focus from Explorer.
+        Loaded += (_, _) =>
+        {
+            _window = Window.GetWindow(this);
+            if (_window != null)
+                _window.PreviewKeyDown += OnPlaybackKeyDown;
+        };
+        Unloaded += (_, _) => DetachKeyboardHandler();
+
         buttonTime.Click += (_, _) => buttonTime.Tag = (string)buttonTime.Tag == "Time" ? "Length" : "Time";
         buttonMute.Click += (_, _) => volumeSliderLayer.Visibility = Visibility.Visible;
         volumeSliderLayer.MouseDown += (_, _) => volumeSliderLayer.Visibility = Visibility.Collapsed;
@@ -187,6 +203,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
 
     public void Dispose()
     {
+        DetachKeyboardHandler();
         // old plugin use an int-typed "Volume" config key ranged from 0 to 100. Let's use a new one here.
         SettingHelper.Set("VolumeDouble", LinearVolume, "QuickLook.Plugin.VideoViewer");
         SettingHelper.Set("ShouldLoop", ShouldLoop, "QuickLook.Plugin.VideoViewer");
@@ -235,7 +252,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
             return;
 
         HasVideo = mediaElement.HasVideo;
-        if (HasVideo && mediaElement.SpeedRatio != 1d)
+        if (mediaElement.SpeedRatio != 1d)
             SyncPlaybackSpeed();
 
         _context.IsBusy = false;
@@ -436,9 +453,78 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         ShouldLoop = !ShouldLoop;
     }
 
+    private void DetachKeyboardHandler()
+    {
+        if (_window == null)
+            return;
+
+        _window.PreviewKeyDown -= OnPlaybackKeyDown;
+        _window = null;
+    }
+
+    private void OnPlaybackKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!IsVisible || playbackSpeedComboBox.IsDropDownOpen ||
+            (mediaElement?.Source == null && _midiPlayer == null) ||
+            (e.OriginalSource != sender && !IsKeyboardFocusWithin))
+            return;
+
+        var modifiers = Keyboard.Modifiers;
+        switch (e.Key)
+        {
+            case Key.Left or Key.Right when modifiers is ModifierKeys.Shift or ModifierKeys.Control:
+                var seconds = modifiers == ModifierKeys.Shift ? 5 : 30;
+                var delta = TimeSpan.FromSeconds(e.Key == Key.Left ? -seconds : seconds);
+                SeekTo((_midiPlayer?.PositionTicks ?? mediaElement.MediaPosition) + delta.Ticks);
+                break;
+            case Key.Home or Key.End when modifiers == ModifierKeys.None:
+                SeekTo(e.Key == Key.Home ? 0 : (long)sliderProgress.Maximum);
+                break;
+            case Key.OemPlus when modifiers is ModifierKeys.None or ModifierKeys.Shift:
+            case Key.Add when modifiers == ModifierKeys.None:
+                if (playbackSpeedComboBox.SelectedIndex < playbackSpeedComboBox.Items.Count - 1)
+                    playbackSpeedComboBox.SelectedIndex++;
+                break;
+            case Key.OemMinus or Key.Subtract when modifiers == ModifierKeys.None:
+                if (playbackSpeedComboBox.SelectedIndex > 0)
+                    playbackSpeedComboBox.SelectedIndex--;
+                break;
+            case Key.D0 or Key.NumPad0 when modifiers == ModifierKeys.None:
+                playbackSpeedComboBox.SelectedItem = 1d;
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+        ShowViedoControlContainer(this, null);
+    }
+
+    private void SeekTo(long ticks)
+    {
+        var duration = (long)sliderProgress.Maximum;
+        if (duration <= 0)
+            return;
+
+        ticks = Math.Max(0, Math.Min(duration, ticks));
+        if (_midiPlayer != null)
+            _midiPlayer.SeekTo(ticks);
+        else
+            mediaElement.MediaPosition = ticks;
+    }
+
     private void PlaybackSpeedChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (mediaElement == null || playbackSpeedComboBox.SelectedItem is not double rate || rate == mediaElement.SpeedRatio)
+        if (mediaElement == null || playbackSpeedComboBox.SelectedItem is not double rate)
+            return;
+
+        if (_midiPlayer != null)
+        {
+            _midiPlayer.SetSpeed(rate);
+            return;
+        }
+
+        if (rate == mediaElement.SpeedRatio)
             return;
 
         mediaElement.SpeedRatio = rate;
