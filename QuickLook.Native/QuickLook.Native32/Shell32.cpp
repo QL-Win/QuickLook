@@ -26,6 +26,7 @@
 #include "IDMan.h"
 #include "FilePilot.h"
 #include "DeskBox.h"
+#include "QDir.h"
 
 using namespace std;
 
@@ -52,6 +53,8 @@ Shell32::FocusedWindowType Shell32::GetFocusedWindowType()
     {
         return EVERYTHING;
     }
+    if (wcsncmp(classBuffer, L"ATL:", 4) == 0 && QDir::GetFocusedList(hwndfg))
+        return QDIR;
     if (FilePilot::MatchWindow(hwndfg))
     {
         return FILEPILOT;
@@ -134,6 +137,9 @@ void Shell32::GetCurrentSelection(PWCHAR buffer)
         break;
     case FILEPILOT:
         FilePilot::GetSelected(buffer);
+        break;
+    case QDIR:
+        QDir::GetSelected(buffer);
         break;
     case DESKBOX:
         DeskBox::GetSelected(buffer);
