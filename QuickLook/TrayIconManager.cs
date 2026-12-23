@@ -32,9 +32,20 @@ namespace QuickLook;
 
 internal partial class TrayIconManager : IDisposable
 {
+    private enum TrayIconStyle
+    {
+        Auto = 0,
+        Black = 1,
+        White = 2,
+        Color = 3,
+        Classic = 4,
+    }
+
     private static TrayIconManager _instance;
 
     private readonly TrayIconHost _icon;
+    private readonly TrayMenu _trayIconMenu = [];
+    private TrayIconStyle _trayIconStyle;
 
     private readonly TrayMenuItem _itemAutorun = null!;
     private readonly TrayMenuItem _itemCloseOnLostFocus = null!;
@@ -44,11 +55,29 @@ internal partial class TrayIconManager : IDisposable
 
     private TrayIconManager()
     {
+        var defaultStyle = App.IsWin10 ? TrayIconStyle.Classic : TrayIconStyle.Color;
+        var savedStyle = SettingHelper.Get("TrayIconStyle", (int)defaultStyle);
+        _trayIconStyle = Enum.IsDefined(typeof(TrayIconStyle), savedStyle) ? (TrayIconStyle)savedStyle : defaultStyle;
+
+        foreach (TrayIconStyle style in Enum.GetValues(typeof(TrayIconStyle)))
+        {
+            _trayIconMenu.Add(new TrayMenuItem
+            {
+                Header = TranslationHelper.Get($"Icon_TrayIcon{style}"),
+                Tag = style,
+                Command = new RelayCommand(() =>
+                {
+                    SettingHelper.Set("TrayIconStyle", (int)style);
+                    _trayIconStyle = style;
+                    UpdateTrayIcon();
+                }),
+            });
+        }
+
         _icon = new TrayIconHost
         {
             ToolTipText = string.Format(TranslationHelper.Get("Icon_ToolTip"),
                 Application.ProductVersion),
-            Icon = GetTrayIconByDPI(),
             ThemeMode = TrayThemeMode.System,
             Menu =
             [
@@ -116,6 +145,11 @@ internal partial class TrayIconManager : IDisposable
                                 },
                             ],
                         },
+                        new TrayMenuItem()
+                        {
+                            Header = TranslationHelper.Get("Icon_TrayIcon"),
+                            Menu = _trayIconMenu,
+                        },
                         _itemCloseOnLostFocus = new TrayMenuItem()
                         {
                             Header = TranslationHelper.Get("Icon_CloseOnLostFocus"),
@@ -142,6 +176,13 @@ internal partial class TrayIconManager : IDisposable
             IsVisible = SettingHelper.Get("ShowTrayIcon", true)
         };
 
+        UpdateTrayIcon();
+        _icon.UserPreferenceChanged += (_, _) =>
+        {
+            if (_trayIconStyle is TrayIconStyle.Auto or TrayIconStyle.Classic)
+                UpdateTrayIcon();
+        };
+
         _icon.RightDown += (_, _) =>
         {
             _itemAutorun.IsChecked = AutoStartupHelper.IsAutorun();
@@ -162,7 +203,7 @@ internal partial class TrayIconManager : IDisposable
 
     public void Dispose()
     {
-        _icon.IsVisible = false;
+        _icon.Dispose();
     }
 
     public void Restart(string fileName = null, string dir = null, string args = null, int? exitCode = null, bool forced = false)
@@ -193,16 +234,31 @@ internal partial class TrayIconManager : IDisposable
         Environment.Exit(exitCode ?? 'r' + 'e' + 's' + 't' + 'a' + 'r' + 't');
     }
 
-    private nint GetTrayIconByDPI()
+    private void UpdateTrayIcon()
     {
-        var scale = DisplayDeviceHelper.GetCurrentScaleFactor().Vertical;
+        foreach (var item in _trayIconMenu)
+            item.IsChecked = (TrayIconStyle)item.Tag == _trayIconStyle;
 
-        if (!App.IsWin10)
-            return scale > 1 ? Resources.app.Handle : Resources.app_16.Handle;
+        // The foreground window may be on a monitor with a different DPI from the taskbar.
+        var taskbar = NativeMethods.User32.FindWindow("Shell_TrayWnd", null);
+        var scale = DisplayDeviceHelper.GetScaleFactorFromWindow(taskbar).Vertical;
+        using var icon = _trayIconStyle switch
+        {
+            TrayIconStyle.Auto => OSThemeHelper.SystemUsesDarkTheme() ? Resources.app_dark : Resources.app_light,
+            TrayIconStyle.Black => Resources.app_light,
+            TrayIconStyle.White => Resources.app_dark,
+            TrayIconStyle.Classic when OSThemeHelper.SystemUsesDarkTheme() =>
+                scale > 1 ? Resources.app_white : Resources.app_white_16,
+            TrayIconStyle.Classic => scale > 1 ? Resources.app_black : Resources.app_black_16,
+            _ => scale > 1 ? Resources.app : Resources.app_16,
+        };
 
-        return OSThemeHelper.SystemUsesDarkTheme()
-            ? (scale > 1 ? Resources.app_white.Handle : Resources.app_white_16.Handle)
-            : (scale > 1 ? Resources.app_black.Handle : Resources.app_black_16.Handle);
+        // The monochrome ICOs have a native frame for each standard taskbar size.
+        var size = (int)Math.Round(16 * scale);
+        using var frame = _trayIconStyle is TrayIconStyle.Auto or TrayIconStyle.Black or TrayIconStyle.White
+            ? new System.Drawing.Icon(icon, size, size)
+            : null;
+        _icon.Icon = (frame ?? icon).Handle;
     }
 
     public static void ShowNotification(string title, string content, bool isError = false, int timeout = 5000,

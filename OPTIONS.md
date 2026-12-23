@@ -31,6 +31,18 @@ Example:
 - Example:
   - `<ShowTrayIcon>False</ShowTrayIcon>` to hide the tray icon.
 
+### `<TrayIconStyle>`
+
+Choose **More → Tray Icon** in the tray menu to change the icon. QuickLook saves the selection as an integer and applies it immediately.
+
+| Value | Style | Behavior |
+| --- | --- | --- |
+| `0` | Follow System | Black on a light taskbar and white on a dark taskbar |
+| `1` | Black | Always black |
+| `2` | White | Always white |
+| `3` | Color | Full-color icon, the default on Windows 11 |
+| `4` | Classic | Original icon that follows the taskbar theme, the default on Windows 10 |
+
 ### `<UseTransparency>`
 - Default: `True`
 - Type: `Boolean`

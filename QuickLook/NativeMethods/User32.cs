@@ -23,6 +23,9 @@ namespace QuickLook.NativeMethods;
 internal static class User32
 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern nint FindWindow(string className, string windowName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern MessageBoxResult MessageBoxW(nint hWnd, string text, string caption, MessageBoxType type);
 
     [Flags]
