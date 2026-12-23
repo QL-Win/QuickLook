@@ -81,6 +81,13 @@ Example:
 - Example:
   - `<AutoCloseHolding>False</AutoCloseHolding>` to disable auto-close on Space release.
 
+### `<RequireSelection>`
+- Default: `False`
+- Type: `Boolean`
+- Description: Open the preview with the Space key only when an item was already selected in File Explorer or on the desktop. When `False` (default), pressing Space with nothing selected selects the focused item and previews it. When `True`, that first press only selects the item, and the next one opens the preview.
+- Example:
+  - `<RequireSelection>True</RequireSelection>` to keep Space from previewing an item that was not selected.
+
 ### `<CloseOnLostFocus>`
 - Default: `False`
 - Type: `Boolean`
