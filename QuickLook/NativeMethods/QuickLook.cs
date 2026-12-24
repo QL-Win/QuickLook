@@ -242,6 +242,32 @@ internal static class QuickLook
             return string.Empty;
 
         StringBuilder sb = new(MaxPath);
+        StartReadingSelection(sb).Join();
+
+        var raw = sb.ToString();
+        if (VirtualItemInfo.IsVirtual(raw))
+            return raw;
+
+        if (raw.Length >= 2 && raw.StartsWith("\"") && raw.EndsWith("\""))
+            raw = raw.Substring(1, raw.Length - 2);
+
+        return ResolveShortcut(raw);
+    }
+
+    /// <summary>
+    /// Returns true only when the selection was read in time and is empty.
+    /// </summary>
+    internal static bool IsSelectionEmpty(int millisecondsTimeout)
+    {
+        if (InteropHostRegistry.IsForegroundWindowHost())
+            return false;
+
+        StringBuilder sb = new(MaxPath);
+        return StartReadingSelection(sb).Join(millisecondsTimeout) && sb.Length == 0;
+    }
+
+    private static Thread StartReadingSelection(StringBuilder sb)
+    {
         // communicate with COM in a separate STA thread
         var thread = new Thread(() =>
         {
@@ -258,19 +284,13 @@ internal static class QuickLook
             {
                 Debug.WriteLine(e);
             }
-        });
+        })
+        {
+            IsBackground = true,
+        };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        thread.Join();
-
-        var raw = sb.ToString();
-        if (VirtualItemInfo.IsVirtual(raw))
-            return raw;
-
-        if (raw.Length >= 2 && raw.StartsWith("\"") && raw.EndsWith("\""))
-            raw = raw.Substring(1, raw.Length - 2);
-
-        return ResolveShortcut(raw);
+        return thread;
     }
 
     private static string ResolveShortcut(string path)
