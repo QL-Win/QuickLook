@@ -108,6 +108,7 @@ Update not completed yet...
 - `.purescript` (PureScript source)
 - `.qml` (QML source)
 - `.r` (R script)
+- `.rt` (Rattle source)
 - `.rst`, `.restructuredtext` (reStructuredText)
 - `.rexx` (Rexx script)
 - `.ruby` (Ruby source)

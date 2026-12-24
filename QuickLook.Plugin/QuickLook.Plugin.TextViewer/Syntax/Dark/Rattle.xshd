@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SyntaxDefinition name="Rattle" extensions=".rt"
+                  xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+
+    <Color name="Comment" foreground="#6A9955" />
+    <Color name="String" foreground="#CE9178" />
+    <Color name="Number" foreground="#B5CEA8" />
+    <Color name="Keyword" foreground="#569CD6" />
+    <Color name="Type" foreground="#4EC9B0" />
+    <Color name="Contract" foreground="#C586C0" />
+    <Color name="Macro" foreground="#DCDCAA" />
+    <Color name="Lifetime" foreground="#FF6B6B" />
+
+    <RuleSet name="BlockComment">
+        <Span color="Comment" begin="/\*" end="\*/" multiline="true" ruleSet="BlockComment" />
+    </RuleSet>
+
+    <RuleSet name="Literals">
+        <Span color="Comment" begin="//" />
+        <Import ruleSet="BlockComment" />
+        <Span color="String" begin='b?r\#\#"' end='"\#\#' multiline="true" />
+        <Span color="String" begin='b?r\#"' end='"\#' multiline="true" />
+        <Span color="String" begin='b?r"' end='"' multiline="true" />
+        <Span color="String" begin='b?"' end='"' multiline="true">
+            <RuleSet>
+                <Span begin="\\" end="." />
+            </RuleSet>
+        </Span>
+        <Rule color="String">b?'(?:\\(?:x[\da-fA-F]{2}|u\{[\da-fA-F_]+\}|.)|[^'\\])'</Rule>
+        <Rule color="Number">
+            \b(?:0x[\da-fA-F_]+|0o[0-7_]+|0b[01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?[\d_]+)?)
+            (?:[iu](?:8|16|32|64|128|size)|f(?:32|64))?\b
+        </Rule>
+    </RuleSet>
+
+    <RuleSet name="Clause">
+        <Import ruleSet="Literals" />
+        <Span begin="\{" end="\}" multiline="true" ruleSet="Clause" />
+        <Rule color="Contract">\b(?:result|specs|from|use|elim|record|total|partial)\b|(?&lt;=\.)\b(?:old|new)\b</Rule>
+        <Rule color="Contract">[λ∀∃≡≢≤≥×⊎→↦⊤⊥]</Rule>
+        <Rule color="Type">[ℕℤ]</Rule>
+    </RuleSet>
+
+    <RuleSet>
+        <Import ruleSet="Literals" />
+        <Span color="Macro" begin="\#!?\[" end="\]" multiline="true">
+            <RuleSet>
+                <Import ruleSet="Literals" />
+            </RuleSet>
+        </Span>
+        <Rule color="Macro">\b\w+!(?=\s*[\[({])</Rule>
+        <Rule color="Lifetime">'[a-zA-Z_]\w*</Rule>
+
+        <!-- Only treat proof terms such as result and .new specially inside a clause. -->
+        <Span multiline="true" ruleSet="Clause">
+            <Begin color="Contract">
+                \b(?:(?:requires|ensures|always)\b\*?(?:\s+\w+)?|
+                      total_if|panics_only_if|canceled|spec|ghost(?:\s+\w+\s*[:=])?)\s*\{
+            </Begin>
+            <End>\}</End>
+        </Span>
+        <Rule color="Contract">\b(?:requires|ensures|always|total_if|panics_only_if|canceled|spec|ghost)\b</Rule>
+
+        <Rule color="Keyword">
+            \b(?:as|asm|async|await|break|const|continue|crate|dyn|else|enum|extern|false|fn|for|if|impl|in|
+                 let|loop|macro|match|mod|move|mut|pub|ref|return|self|Self|static|struct|super|trait|true|
+                 type|union|unsafe|use|where|while|yield)\b
+        </Rule>
+        <Rule color="Type">
+            \b(?:bool|char|str|[iu](?:8|16|32|64|128|size)|f32|f64|Box|Vec|String|Option|Some|None|
+                 Result|Ok|Err|Copy|Clone|Drop|Send|Sized|Sync|Fn|FnMut|FnOnce|Iterator|Model|Unconditional)\b
+        </Rule>
+    </RuleSet>
+</SyntaxDefinition>
