@@ -302,9 +302,3 @@ __pycache__/
 /sdk/out/
 /sdk/rust/target/
 /sdk/rust/Cargo.lock
-
-# VitePress site
-/docs/.vitepress/dist/
-/docs/.vitepress/cache/
-/docs/.vitepress/.temp/
-/docs/node_modules/
