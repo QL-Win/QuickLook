@@ -282,6 +282,28 @@ QuickLook uses MediaInfo to detect audio and video streams. Playback depends on 
 | Video | `.mp4`, `.mkv`, `.avi`, `.mov`, `.wmv`, `.flv`, `.webm` |
 | Audio | `.mp3`, `.flac`, `.wav`, `.aac`, `.ogg`, `.m4a` |
 
+### Raw YUV
+
+VideoViewer opens a single raw `.yuv` frame as a still image. Longer sequences support playback, seeking and frame stepping. Select the format readout to adjust the current preview.
+
+| Layout | 8-bit formats | Higher bit depths |
+| --- | --- | --- |
+| Planar | `yuv420p` (I420), `yv12`, `yuv422p`, `yuv444p` | Append `10`, `12` or `16` to the three `yuv…p` names |
+| Grayscale (4:0:0) | `gray` | `gray10`, `gray12`, `gray16` |
+| Semi-planar 4:2:0 | `nv12`, `nv21` | `p010`, `p012`, `p016` |
+| Semi-planar 4:2:2 | `nv16`, `nv61` | `p210`, `p212`, `p216` |
+| Semi-planar 4:4:4 | `nv24`, `nv42` | `p410`, `p412`, `p416` |
+| Packed 4:2:2 | `yuyv422` (YUYV, YUY2), `uyvy422` (UYVY), `yvyu422`, `vyuy422` | `y210`, `y212`, `y216` |
+| Packed 4:4:4 | `ayuv`, `vuya` | `xv30`, `xv36`, `xv48`, `ayuv64` |
+
+Use `le` or `be` for higher bit depths, e.g. `yuv422p12be` or `p010le`. An omitted byte order defaults to little-endian. Planar 10/12-bit samples use the low bits of a 16-bit word. P010/P012 and their 4:2:2 and 4:4:4 equivalents use the high bits.
+
+Raw frames carry no header. For reliable playback include parameters in the filename, e.g. `clip_1920x1080_nv21_29.97fps.yuv` or `clip_1920x1080_p010le_stride4096-4096_bt2020_full.yuv`. QuickLook estimates missing dimensions and layout from common sizes and pixel samples. Chroma order, bit depth and padding can be ambiguous. Confirm the settings if prompted or if colors look wrong.
+
+Leave **Bytes per row** empty for tight rows. For padded data enter the pitches in bytes in storage order, e.g. `2048,1024,1024` for I420. A single pitch scales the chroma pitches proportionally. The limit is 256 MiB per frame, 8192 per side and 8192 × 4320 pixels in total.
+
+Defaults are 30 fps and BT.709 limited range. BT.601, BT.2020 non-constant luminance and full range are selectable. Preview outputs opaque 8-bit RGB, ignores alpha and does not perform HDR tone mapping.
+
 ### Playlists, subtitles and lyrics
 
 | Format | Extensions and filenames |
