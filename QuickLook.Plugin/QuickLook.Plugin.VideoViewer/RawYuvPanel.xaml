@@ -1,0 +1,117 @@
+<UserControl x:Class="QuickLook.Plugin.VideoViewer.RawYuvPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Black"
+             Foreground="White"
+             UseLayoutRounding="True">
+    <UserControl.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#303034" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface"
+                                Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#505056" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#606067" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Width" Value="56" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="#141416" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="#65656A" />
+            <Setter Property="CaretBrush" Value="White" />
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="Black" />
+            <Setter Property="SelectedIndex" Value="0" />
+        </Style>
+    </UserControl.Resources>
+    <DockPanel>
+        <ScrollViewer MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                      Background="#202023"
+                      DockPanel.Dock="Bottom"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="8,5">
+                <TextBlock x:Name="Message"
+                           Margin="5,6"
+                           Foreground="#FFD88F"
+                           TextWrapping="Wrap"
+                           Visibility="Collapsed" />
+                <WrapPanel x:Name="Settings" KeyDown="Settings_KeyDown" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox x:Name="FrameWidth" MaxLength="8" />
+                        <TextBlock VerticalAlignment="Center" Text="×" />
+                        <TextBox x:Name="FrameHeight" MaxLength="8" />
+                    </StackPanel>
+                    <ComboBox x:Name="Layout" Width="132" MaxDropDownHeight="320" />
+                    <ComboBox x:Name="Matrix">
+                        <ComboBoxItem Content="BT.709" />
+                        <ComboBoxItem Content="BT.601" />
+                        <ComboBoxItem Content="BT.2020" />
+                    </ComboBox>
+                    <ComboBox x:Name="Range" />
+                    <StackPanel x:Name="PitchPanel" Orientation="Horizontal">
+                        <TextBlock x:Name="PitchLabel" Margin="6,0,3,0" VerticalAlignment="Center" />
+                        <TextBox x:Name="Pitch" Width="125" MaxLength="34" />
+                    </StackPanel>
+                    <StackPanel x:Name="RatePanel" Orientation="Horizontal">
+                        <TextBox x:Name="Rate" Width="66" MaxLength="10" />
+                        <TextBlock Margin="2,0,6,0" VerticalAlignment="Center" Text="fps" />
+                    </StackPanel>
+                    <Button x:Name="Apply" Background="#255D86" Click="Apply_Click" />
+                </WrapPanel>
+                <DockPanel x:Name="Controls" SizeChanged="Controls_SizeChanged" Visibility="Collapsed">
+                    <Button x:Name="Parameters"
+                            HorizontalAlignment="Right"
+                            Click="Parameters_Click"
+                            DockPanel.Dock="Right" />
+                    <DockPanel x:Name="Playback" Visibility="Collapsed">
+                        <Button x:Name="Previous" Click="Previous_Click" Content="&#xE892;" FontFamily="Segoe MDL2 Assets" />
+                        <Button x:Name="Play" Click="Play_Click" Content="&#xE768;" FontFamily="Segoe MDL2 Assets" />
+                        <Button x:Name="Next" Click="Next_Click" Content="&#xE893;" FontFamily="Segoe MDL2 Assets" />
+                        <TextBlock x:Name="Counter"
+                                   Margin="6,0"
+                                   VerticalAlignment="Center"
+                                   DockPanel.Dock="Right" />
+                        <Slider x:Name="Timeline"
+                                Margin="8,0"
+                                VerticalAlignment="Center"
+                                IsMoveToPointEnabled="True"
+                                IsSnapToTickEnabled="True"
+                                ValueChanged="Timeline_ValueChanged" />
+                    </DockPanel>
+                </DockPanel>
+            </StackPanel>
+        </ScrollViewer>
+        <Image x:Name="Picture" Stretch="Uniform" />
+    </DockPanel>
+</UserControl>
