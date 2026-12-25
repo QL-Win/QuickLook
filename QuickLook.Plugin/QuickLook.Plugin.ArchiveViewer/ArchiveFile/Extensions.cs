@@ -17,6 +17,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Windows;
 using System.Windows.Media;
 
@@ -24,6 +25,73 @@ namespace QuickLook.Plugin.ArchiveViewer.ArchiveFile;
 
 public static class Extensions
 {
+    /// <summary>
+    ///     Returns the extension of an archive entry name without using System.IO.Path, which throws on
+    ///     characters that are legal in archive entries but not in Windows paths (for example '&lt;' or '|').
+    ///     The result has no leading dot. An empty string is returned when the name has no extension.
+    /// </summary>
+    public static string GetFileExtension(string fileName)
+    {
+        if (string.IsNullOrEmpty(fileName))
+            return string.Empty;
+
+        var separator = fileName.LastIndexOfAny(Separators);
+        var dot = fileName.LastIndexOf('.');
+
+        if (dot <= separator + 1 || dot >= fileName.Length - 1)
+            return string.Empty;
+
+        return fileName.Substring(dot + 1);
+    }
+
+    private static readonly char[] Separators = ['\\', '/'];
+
+    /// <summary>
+    ///     Makes an archive entry name safe to display in a single WPF row. Control characters and Unicode
+    ///     line/paragraph separators would otherwise break the row layout, and bidirectional marks and
+    ///     override/isolate characters can be used to spoof a file extension (for example
+    ///     "photo\u202Egnp.exe" appearing as a PNG image). The stored entry key is not changed.
+    /// </summary>
+    public static string ToDisplayName(string name)
+    {
+        if (string.IsNullOrEmpty(name))
+            return name ?? string.Empty;
+
+        if (!NeedsSanitizing(name))
+            return name;
+
+        var builder = new StringBuilder(name.Length);
+
+        foreach (var c in name)
+            builder.Append(NeedsSanitizing(c) ? '\uFFFD' : c);
+
+        return builder.ToString();
+    }
+
+    private static bool NeedsSanitizing(string name)
+    {
+        foreach (var c in name)
+        {
+            if (NeedsSanitizing(c))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool NeedsSanitizing(char c)
+    {
+        return char.IsControl(c)
+            || c == '\u2028'
+            || c == '\u2029'
+            || c == '\u061C'
+            || c == '\u200E'
+            || c == '\u200F'
+            || c == '\uFEFF'
+            || (c >= '\u202A' && c <= '\u202E')
+            || (c >= '\u2066' && c <= '\u2069');
+    }
+
     public static void ForEach<T>(this IEnumerable<T> enumeration, Action<T> action)
     {
         foreach (var item in enumeration)
