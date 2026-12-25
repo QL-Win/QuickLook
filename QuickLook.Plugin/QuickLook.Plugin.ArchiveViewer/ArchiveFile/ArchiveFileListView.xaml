@@ -23,7 +23,7 @@
             <local:SizePrettyPrintConverter x:Key="SizePrettyPrintConverter" />
             <local:DatePrintConverter x:Key="DatePrintConverter" />
             <local:FileExtToIconConverter x:Key="FileExtToIconConverter" />
-            <local:LevelToBooleanConverter x:Key="LevelToBooleanConverter" />
+            <local:ArchiveEntryTypeConverter x:Key="ArchiveEntryTypeConverter" />
 
             <!--  Template for directory information at all levels  -->
             <HierarchicalDataTemplate DataType="{x:Type local:ArchiveFileEntry}" ItemsSource="{Binding Children.Keys}">
@@ -39,10 +39,11 @@
                             to compensate for different indentation at each level
                         -->
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition MinWidth="300" SharedSizeGroup="rowHeaderColumn" />
+                            <ColumnDefinition MinWidth="272" SharedSizeGroup="rowHeaderColumn" />
                             <ColumnDefinition />
-                            <ColumnDefinition MinWidth="100" SharedSizeGroup="column1" />
-                            <ColumnDefinition MinWidth="100" SharedSizeGroup="column2" />
+                            <ColumnDefinition MinWidth="64" SharedSizeGroup="columnType" />
+                            <ColumnDefinition MinWidth="88" SharedSizeGroup="column1" />
+                            <ColumnDefinition MinWidth="120" SharedSizeGroup="column2" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Orientation="Horizontal">
                             <Image Width="16" Height="16">
@@ -53,7 +54,12 @@
                                     </MultiBinding>
                                 </Image.Source>
                             </Image>
-                            <TextBlock Text="{Binding Name}" />
+                            <!--  Long names are trimmed so they cannot push the size/date columns out of view  -->
+                            <TextBlock MaxWidth="240"
+                                       VerticalAlignment="Center"
+                                       Text="{Binding Name}"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Name}" />
                             <TextBlock Text="{Binding Encrypted, Converter={StaticResource BooleanToAsteriskConverter}}" />
                         </StackPanel>
                         <Rectangle Grid.Column="1">
@@ -64,15 +70,26 @@
                                 </MultiBinding>
                             </Rectangle.Width>
                         </Rectangle>
-                        <TextBlock Grid.Column="2">
+                        <TextBlock Grid.Column="2"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource WindowTextForegroundAlternative}">
                             <TextBlock.Text>
-                                <MultiBinding Converter="{StaticResource SizePrettyPrintConverter}">
-                                    <Binding Path="Size" />
+                                <MultiBinding Converter="{StaticResource ArchiveEntryTypeConverter}">
+                                    <Binding Path="Name" />
                                     <Binding Path="IsFolder" />
                                 </MultiBinding>
                             </TextBlock.Text>
                         </TextBlock>
-                        <TextBlock Grid.Column="3">
+                        <TextBlock Grid.Column="3" VerticalAlignment="Center">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource SizePrettyPrintConverter}">
+                                    <Binding Path="Size" />
+                                    <Binding Path="IsFolder" />
+                                    <Binding Path="Children.Count" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                        <TextBlock Grid.Column="4" VerticalAlignment="Center">
                             <TextBlock.Text>
                                 <MultiBinding Converter="{StaticResource DatePrintConverter}">
                                     <Binding Path="ModifiedDate" />
@@ -91,12 +108,13 @@
                   BorderThickness="0"
                   Focusable="False"
                   ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-            <TreeViewItem Focusable="False" Visibility="Collapsed">
+            <TreeViewItem Focusable="False">
                 <TreeViewItem.Header>
                     <Grid ShowGridLines="False">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition SharedSizeGroup="rowHeaderColumn" />
                             <ColumnDefinition />
+                            <ColumnDefinition SharedSizeGroup="columnType" />
                             <ColumnDefinition SharedSizeGroup="column1" />
                             <ColumnDefinition SharedSizeGroup="column2" />
                         </Grid.ColumnDefinitions>
@@ -117,8 +135,9 @@
                                 </MultiBinding>
                             </TreeViewItem.Width>
                         </TreeViewItem>
-                        <TextBlock Grid.Column="2" Text="Original Size" />
-                        <TextBlock Grid.Column="3" Text="Modified Date" />
+                        <TextBlock x:Name="typeHeader" Grid.Column="2" Text="Type" />
+                        <TextBlock x:Name="sizeHeader" Grid.Column="3" Text="Original size" />
+                        <TextBlock x:Name="dateHeader" Grid.Column="4" Text="Modified date" />
                     </Grid>
                 </TreeViewItem.Header>
             </TreeViewItem>
@@ -128,6 +147,16 @@
 
         <TreeView x:Name="treeView"
                   Grid.Row="1"
-                  ItemsSource="{Binding}" />
+                  ItemsSource="{Binding}"
+                  ScrollViewer.CanContentScroll="True"
+                  VirtualizingStackPanel.IsVirtualizing="True"
+                  VirtualizingStackPanel.VirtualizationMode="Standard">
+            <TreeView.ItemContainerStyle>
+                <Style TargetType="TreeViewItem">
+                    <!--  Expansion lives on the model so it survives container virtualization / recycling  -->
+                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                </Style>
+            </TreeView.ItemContainerStyle>
+        </TreeView>
     </Grid>
 </UserControl>

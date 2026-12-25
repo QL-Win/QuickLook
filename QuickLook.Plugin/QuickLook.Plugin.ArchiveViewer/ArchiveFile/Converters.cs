@@ -108,10 +108,17 @@ public sealed class SizePrettyPrintConverter : DependencyObject, IMultiValueConv
 {
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
-        var size = (ulong)values[0];
-        var isFolder = (bool)values[1];
+        var size = values.Length > 0 && values[0] is ulong value ? value : 0UL;
+        var isFolder = values.Length > 1 && values[1] is bool folder && folder;
+        var hasChildren = values.Length > 2 && values[2] is int count && count > 0;
 
-        return isFolder ? string.Empty : ((long)size).ToPrettySize(2);
+        // Folders show the total size of their children once it is known; only a truly empty folder
+        // has no row size (a folder containing only 0-byte files shows "0 bytes").
+        if (isFolder && size == 0 && !hasChildren)
+            return string.Empty;
+
+        var clamped = size > (ulong)long.MaxValue ? long.MaxValue : (long)size;
+        return clamped.ToPrettySize(2);
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
@@ -124,10 +131,39 @@ public sealed class DatePrintConverter : DependencyObject, IMultiValueConverter
 {
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
-        var date = (DateTime)values[0];
-        var isFolder = (bool)values[1];
+        var date = values.Length > 0 && values[0] is DateTime value ? value : default;
 
-        return isFolder ? string.Empty : date.ToString(CultureInfo.CurrentCulture);
+        // Archives do not always store a modified time for implicit folders; show nothing instead of
+        // the unhelpful 01/01/0001 date.
+        return date == default ? string.Empty : date.ToString(CultureInfo.CurrentCulture);
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
+    {
+        throw new NotImplementedException();
+    }
+}
+
+/// <summary>
+///     Shows the file type of an archive entry: the extension for files (for example "TXT" or "PNG")
+///     and a localized "Folder" label for folders. It never calls System.IO.Path on archive names because
+///     archives may legally contain characters that are invalid in Windows paths.
+/// </summary>
+public sealed class ArchiveEntryTypeConverter : DependencyObject, IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        var name = values.Length > 0 ? values[0] as string : null;
+        var isFolder = values.Length > 1 && values[1] is bool folder && folder;
+
+        if (isFolder)
+            return ArchiveTranslation.Get("Archive_Folder", "Folder");
+
+        var extension = Extensions.GetFileExtension(name);
+
+        return string.IsNullOrEmpty(extension)
+            ? ArchiveTranslation.Get("Archive_File", "File")
+            : extension.ToUpperInvariant();
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
@@ -140,16 +176,22 @@ public sealed class FileExtToIconConverter : DependencyObject, IMultiValueConver
 {
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
-        var name = (string)values[0];
-        var isFolder = (bool)values[1];
+        var name = values.Length > 0 ? values[0] as string : null;
+        var isFolder = values.Length > 1 && values[1] is bool folder && folder;
 
-        object result;
-        if (isFolder)
-            result = IconManager.FindIconForDir(false);
-        else
-            result = IconManager.FindIconForFilename(name, false);
+        try
+        {
+            var result = isFolder
+                ? IconManager.FindIconForDir(false)
+                : IconManager.FindIconForFilename(name, false);
 
-        return result is ImageSource img ? img : DependencyProperty.UnsetValue;
+            return result is ImageSource img ? img : DependencyProperty.UnsetValue;
+        }
+        catch (Exception)
+        {
+            // An icon lookup must never break the archive listing.
+            return DependencyProperty.UnsetValue;
+        }
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
