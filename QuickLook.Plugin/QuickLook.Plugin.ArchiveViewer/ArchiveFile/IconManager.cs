@@ -57,9 +57,18 @@ public static class IconManager
         var icon = large ? LargeDirIcon : SmallDirIcon;
         if (icon != null)
             return icon;
-        icon = IconReader.GetFolderIcon(large ? IconReader.IconSize.Large : IconReader.IconSize.Small,
-                false)
-            .ToImageSource();
+
+        try
+        {
+            var folderIcon = IconReader.GetFolderIcon(large ? IconReader.IconSize.Large : IconReader.IconSize.Small,
+                false);
+            icon = folderIcon?.ToImageSource();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+
         if (large)
             LargeDirIcon = icon;
         else
@@ -75,16 +84,42 @@ public static class IconManager
     /// <returns>null if path is null, otherwise - an icon</returns>
     public static ImageSource FindIconForFilename(string fileName, bool large)
     {
-        var extension = Path.GetExtension(fileName);
-        if (extension == null)
-            return null;
+        // Archive entry names can contain characters that are invalid in Windows paths, so never pass the
+        // entry name to System.IO.Path or to the shell. A synthetic safe name with the same extension is
+        // enough for SHGetFileInfo (it only looks at the extension when SHGFI_USEFILEATTRIBUTES is set).
+        var extension = Extensions.GetFileExtension(fileName);
+        var cacheKey = extension.Length == 0 || extension.Length > 32
+            ? string.Empty
+            : extension.ToLowerInvariant();
         var cache = large ? LargeIconCache : SmallIconCache;
-        if (cache.TryGetValue(extension, out ImageSource icon))
+
+        if (cache.TryGetValue(cacheKey, out ImageSource icon))
             return icon;
-        icon = IconReader.GetFileIcon(fileName, large ? IconReader.IconSize.Large : IconReader.IconSize.Small,
-                false)
-            .ToImageSource();
-        cache.Add(extension, icon);
+
+        try
+        {
+            var safeName = cacheKey.Length == 0 ? "file" : "file." + cacheKey;
+            var fileIcon = IconReader.GetFileIcon(safeName,
+                large ? IconReader.IconSize.Large : IconReader.IconSize.Small, false);
+            icon = fileIcon?.ToImageSource();
+
+            if (icon == null && cacheKey.Length != 0)
+            {
+                // Unknown extension: fall back to the generic file icon and cache it for this extension.
+                fileIcon = IconReader.GetFileIcon("file",
+                    large ? IconReader.IconSize.Large : IconReader.IconSize.Small, false);
+                icon = fileIcon?.ToImageSource();
+            }
+        }
+        catch (Exception)
+        {
+            // Never let an icon lookup break the archive listing.
+            return null;
+        }
+
+        if (icon != null)
+            cache[cacheKey] = icon;
+
         return icon;
     }
 
@@ -145,6 +180,10 @@ public static class IconManager
                 ref shfi,
                 (uint)Marshal.SizeOf(shfi),
                 flags);
+
+            if (shfi.hIcon == IntPtr.Zero)
+                return null;
+
             // Copy (clone) the returned icon to a new object, thus allowing us to clean-up properly
             var icon = (Icon)Icon.FromHandle(shfi.hIcon).Clone();
             User32.DestroyIcon(shfi.hIcon); // Cleanup
@@ -173,6 +212,10 @@ public static class IconManager
                 ref shfi,
                 (uint)Marshal.SizeOf(shfi),
                 flags);
+
+            if (shfi.hIcon == IntPtr.Zero)
+                return null;
+
             // Copy (clone) the returned icon to a new object, thus allowing us to clean-up properly
             var icon = (Icon)Icon.FromHandle(shfi.hIcon).Clone();
             User32.DestroyIcon(shfi.hIcon); // Cleanup
