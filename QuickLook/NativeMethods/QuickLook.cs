@@ -300,5 +300,6 @@ internal static class QuickLook
         FilePilot,
         DeskBox,
         QDir,
+        MDM,
     }
 }

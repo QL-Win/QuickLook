@@ -24,6 +24,7 @@
 #include "DOpus.h"
 #include "MultiCommander.h"
 #include "IDMan.h"
+#include "MDM.h"
 #include "FilePilot.h"
 #include "DeskBox.h"
 #include "QDir.h"
@@ -55,6 +56,8 @@ Shell32::FocusedWindowType Shell32::GetFocusedWindowType()
     }
     if (wcsncmp(classBuffer, L"ATL:", 4) == 0 && QDir::GetFocusedList(hwndfg))
         return QDIR;
+    if (wcscmp(classBuffer, L"Window Class") == 0 && MDM::MatchWindow(hwndfg))
+        return MDM;
     if (FilePilot::MatchWindow(hwndfg))
     {
         return FILEPILOT;
@@ -134,6 +137,9 @@ void Shell32::GetCurrentSelection(PWCHAR buffer)
         break;
     case IDM:
         IDMan::GetSelected(buffer);
+        break;
+    case MDM:
+        MDM::GetSelected(buffer);
         break;
     case FILEPILOT:
         FilePilot::GetSelected(buffer);

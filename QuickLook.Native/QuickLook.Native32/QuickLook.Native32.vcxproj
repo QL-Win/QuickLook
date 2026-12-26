@@ -221,6 +221,8 @@
     <ClInclude Include="QDir.h" />
     <ClInclude Include="HelperMethods.h" />
     <ClInclude Include="IDMan.h" />
+    <ClInclude Include="JsonReader.h" />
+    <ClInclude Include="MDM.h" />
     <ClInclude Include="MultiCommander.h" />
     <ClInclude Include="rapidxml.hpp" />
     <ClInclude Include="WoW64HookHelper.h" />
@@ -269,6 +271,7 @@
     </ClCompile>
     <ResourceCompile Include="QuickLook.ContextMenu.rc" />
     <ClCompile Include="IDMan.cpp" />
+    <ClCompile Include="MDM.cpp" />
     <ClCompile Include="MultiCommander.cpp" />
     <ClCompile Include="Shell32.cpp" />
     <ClCompile Include="DeskBox.cpp" />

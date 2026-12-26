@@ -35,6 +35,7 @@ public:
         FILEPILOT,
         DESKBOX,
         QDIR,
+        MDM,
     };
 
     static FocusedWindowType GetFocusedWindowType();
