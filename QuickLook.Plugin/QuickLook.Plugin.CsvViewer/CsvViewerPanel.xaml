@@ -23,6 +23,7 @@
                   Background="#00FFFFFF"
                   BorderThickness="0"
                   CanUserReorderColumns="False"
+                  EnableColumnVirtualization="True"
                   Foreground="{DynamicResource WindowTextForeground}"
                   HeadersVisibility="Row"
                   RowHeaderWidth="56"
@@ -30,6 +31,7 @@
                   IsReadOnly="True"
                   ItemsSource="{Binding Path=Rows, ElementName=csvViewer}"
                   RowBackground="#00FFFFFF"
+                  ScrollViewer.ScrollChanged="DataGrid_ScrollChanged"
                   SelectionMode="Extended"
                   SelectionUnit="CellOrRowHeader"
                   VerticalGridLinesBrush="#19000000" />

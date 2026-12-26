@@ -59,7 +59,6 @@ public partial class CsvViewerPanel : UserControl
     public void LoadFile(string path)
     {
         const int limit = 10000;
-        var binded = false;
 
         Rows.Clear();
         dataGrid.Columns.Clear();
@@ -106,12 +105,6 @@ public partial class CsvViewerPanel : UserControl
             var rowNumber = i + 1;
             i++;
 
-            if (!binded)
-            {
-                SetupColumnBinding(cells.Length);
-                binded = true;
-            }
-
             if (i > limit)
             {
                 Rows.Add(new CsvRow("...", [.. Enumerable.Repeat("...", cells.Length)]));
@@ -120,6 +113,9 @@ public partial class CsvViewerPanel : UserControl
 
             Rows.Add(new CsvRow(rowNumber.ToString(), cells));
         }
+
+        // The first row can be shorter than the others, e.g. when it is a title line
+        SetupColumnBinding(Rows.Select(row => row.Cells.Length).DefaultIfEmpty().Max());
     }
 
     private void SetupColumnBinding(int rowLength)
@@ -186,6 +182,12 @@ public partial class CsvViewerPanel : UserControl
     private void DataGrid_LoadingRow(object sender, DataGridRowEventArgs e)
     {
         UpdateRowHighlights(e.Row);
+    }
+
+    private void DataGrid_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        // Scrolling creates and reuses cells. Update their highlights once they are laid out
+        Dispatcher.BeginInvoke(new Action(UpdateVisibleCellHighlights), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void UpdateRowHighlights(DataGridRow row)
