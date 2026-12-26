@@ -38,9 +38,10 @@ public:
     };
 
     static FocusedWindowType GetFocusedWindowType();
+    static int GetSelectionCount(FocusedWindowType type, HWND hwnd);
     static void GetCurrentSelection(PWCHAR buffer);
 
 private:
-    static void getSelectedFromDesktop(PWCHAR buffer);
-    static void getSelectedFromExplorer(PWCHAR buffer);
+    static CComPtr<IShellBrowser> getDesktopBrowser();
+    static CComPtr<IShellBrowser> getExplorerBrowser(HWND hwnd);
 };

@@ -30,6 +30,7 @@ internal partial class GlobalKeyboardHook : IDisposable
 
     private User32.KeyboardHookProc _callback;
     private nint _hHook = IntPtr.Zero;
+    private bool _ignoreSpaceUntilUp;
 
     protected GlobalKeyboardHook()
     {
@@ -69,12 +70,11 @@ internal partial class GlobalKeyboardHook : IDisposable
         _callback = null;
     }
 
+    internal void IgnoreSpaceUntilUp() => _ignoreSpaceUntilUp = true;
+
     private int HookProc(int code, int wParam, ref User32.KeyboardHookStruct lParam)
     {
         if (code < 0)
-            return User32.CallNextHookEx(_hHook, code, wParam, ref lParam);
-
-        if (IsWindowsKeyPressed())
             return User32.CallNextHookEx(_hHook, code, wParam, ref lParam);
 
         // QuickLook itself may replay third-party hotkeys through SendInput.
@@ -85,6 +85,18 @@ internal partial class GlobalKeyboardHook : IDisposable
             return User32.CallNextHookEx(_hHook, code, wParam, ref lParam);
 
         var key = (Keys)lParam.vkCode;
+        // Forward the entire press to Explorer, including repeats. Observe the release
+        // even if Win or another key would normally bypass the dispatcher.
+        if (key == Keys.Space && _ignoreSpaceUntilUp)
+        {
+            if (wParam == User32.WM_KEYUP || wParam == User32.WM_SYSKEYUP)
+                _ignoreSpaceUntilUp = false;
+            return User32.CallNextHookEx(_hHook, code, wParam, ref lParam);
+        }
+
+        if (IsWindowsKeyPressed())
+            return User32.CallNextHookEx(_hHook, code, wParam, ref lParam);
+
         key = AddModifiers(key);
 
         var kea = new KeyEventArgs(key);

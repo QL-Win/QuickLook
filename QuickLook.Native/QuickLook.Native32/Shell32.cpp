@@ -108,18 +108,41 @@ namespace
     };
 }
 
+// Only a successful count of zero means that Space should just select an item.
+int Shell32::GetSelectionCount(FocusedWindowType type, HWND hwnd)
+{
+    ScopedComInit com;
+    if (FAILED(com.hr) || !hwnd || hwnd != GetForegroundWindow() || (type != DESKTOP && type != EXPLORER))
+        return -1;
+
+    auto browser = type == DESKTOP ? getDesktopBrowser() : getExplorerBrowser(hwnd);
+    CComPtr<IShellView> view;
+    if (!browser || FAILED(browser->QueryActiveShellView(&view)) || !view)
+        return -1;
+
+    CComQIPtr<IFolderView> folder(view);
+    int count = -1;
+    if (!folder || folder->ItemCount(SVGIO_SELECTION, &count) != S_OK || hwnd != GetForegroundWindow())
+        return -1;
+
+    return count;
+}
+
 void Shell32::GetCurrentSelection(PWCHAR buffer)
 {
     ScopedComInit com;
 
-    switch (GetFocusedWindowType())
+    const auto type = GetFocusedWindowType();
+    switch (type)
     {
     case DESKTOP:
-         getSelectedFromDesktop(buffer);
-        break;
     case EXPLORER:
-        getSelectedFromExplorer(buffer);
+    {
+        auto browser = type == DESKTOP ? getDesktopBrowser() : getExplorerBrowser(GetForegroundWindow());
+        if (browser)
+            HelperMethods::GetSelectedInternal(browser, buffer);
         break;
+    }
     case DIALOG:
         DialogHook::GetSelected(buffer);
         break;
@@ -149,14 +172,11 @@ void Shell32::GetCurrentSelection(PWCHAR buffer)
     }
 }
 
-void Shell32::getSelectedFromExplorer(PWCHAR buffer)
+CComPtr<IShellBrowser> Shell32::getExplorerBrowser(HWND hwndfgw)
 {
     CComPtr<IShellWindows> psw;
     if (FAILED(psw.CoCreateInstance(CLSID_ShellWindows)))
-        return;
-
-    auto hwndfgw = GetForegroundWindow();
-    auto hwndfgt = FindWindowEx(hwndfgw, nullptr, L"ShellTabWindowClass", nullptr);
+        return nullptr;
 
     auto count = 0L;
     psw->get_Count(&count);
@@ -169,7 +189,7 @@ void Shell32::getSelectedFromExplorer(PWCHAR buffer)
         V_I4(&vi) = i;
 
         CComPtr<IDispatch> pdisp;
-        if (S_OK != psw->Item(vi, &pdisp))
+        if (S_OK != psw->Item(vi, &pdisp) || !pdisp)
             continue;
 
         CComPtr<IServiceProvider> psp;
@@ -184,42 +204,43 @@ void Shell32::getSelectedFromExplorer(PWCHAR buffer)
         if (FAILED(psb->GetWindow(&phwnd)))
             continue;
 
-        if (hwndfgw != phwnd && (hwndfgt != nullptr && hwndfgt != phwnd))
+        // A tabbed Explorer exposes a child HWND for each tab. Skip hidden tabs.
+        if (phwnd != hwndfgw && (GetParent(phwnd) != hwndfgw || !IsWindowVisible(phwnd)))
             continue;
 
         if (HelperMethods::IsCursorActivated(0))
             continue;
 
-        HelperMethods::GetSelectedInternal(psb, buffer);
-        return;
+        return psb;
     }
+    return nullptr;
 }
 
-void Shell32::getSelectedFromDesktop(PWCHAR buffer)
+CComPtr<IShellBrowser> Shell32::getDesktopBrowser()
 {
     CComPtr<IShellWindows> psw;
     CComPtr<IWebBrowserApp> pwba;
 
     if (FAILED(psw.CoCreateInstance(CLSID_ShellWindows)))
-        return;
+        return nullptr;
 
     VARIANT pvarLoc;
     VariantInit(&pvarLoc);
     long phwnd;
-    if (FAILED(psw->FindWindowSW(&pvarLoc, &pvarLoc, SWC_DESKTOP, &phwnd, SWFO_NEEDDISPATCH, reinterpret_cast<IDispatch**>(
-        &pwba))))
-        return;
+    if (psw->FindWindowSW(&pvarLoc, &pvarLoc, SWC_DESKTOP, &phwnd, SWFO_NEEDDISPATCH, reinterpret_cast<IDispatch**>(
+        &pwba)) != S_OK || !pwba)
+        return nullptr;
 
     if (HelperMethods::IsCursorActivated(reinterpret_cast<HWND>(LongToHandle(phwnd))))
-        return;
+        return nullptr;
 
     CComPtr<IServiceProvider> psp;
     if (FAILED(pwba->QueryInterface(IID_IServiceProvider, reinterpret_cast<void**>(&psp))))
-        return;
+        return nullptr;
 
     CComPtr<IShellBrowser> psb;
     if (FAILED(psp->QueryService(IID_IShellBrowser, IID_IShellBrowser, reinterpret_cast<LPVOID*>(&psb))))
-        return;
+        return nullptr;
 
-    HelperMethods::GetSelectedInternal(psb, buffer);
+    return psb;
 }
