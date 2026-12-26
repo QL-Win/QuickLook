@@ -57,7 +57,7 @@
 
     <ItemGroup>
         <PackageReference Include="QuickLook.LAVFilters" Version="0.83.0" LAVFiltersArchitecture="x64" />
-        <PackageReference Include="QuickLook.WPFMediaKit" Version="3.0.3-preview.2121.3" />
+        <PackageReference Include="QuickLook.WPFMediaKit" Version="3.0.3-preview.2121.4" />
         <PackageReference Include="DirectShowLib.Standard" Version="2.1.0" />
         <PackageReference Include="QuickLook.MediaInfo" Version="26.5.0" />
         <PackageReference Include="QuickLook.MediaInfo.Native.win-x64" Version="26.5.0" />

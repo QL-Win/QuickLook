@@ -21,7 +21,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <Grid MouseLeftButtonDown="Panel_MouseLeftButtonDown">
-        <mediakit:MediaUriElement x:Name="mediaElement" />
+        <mediakit:MediaUriElement x:Name="mediaElement" VideoRenderer="Direct3D11" />
         <Grid x:Name="coverArtPersenter"
               Background="{StaticResource MainWindowBackground}"
               ClipToBounds="True">
