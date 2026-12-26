@@ -93,6 +93,13 @@ Choose **More → Tray Icon** in the tray menu to change the icon. QuickLook sav
 - Example:
   - `<AutoCloseHolding>False</AutoCloseHolding>` to disable auto-close on Space release.
 
+### `<RequireSelection>`
+- Default: `False`
+- Type: `Boolean`
+- Description: In File Explorer and on the desktop, let the first Space press select the focused item when nothing is selected. Press Space again to preview it. An open preview still responds to Space. If the selection cannot be checked in time, QuickLook uses its usual behavior.
+- Example:
+  - `<RequireSelection>True</RequireSelection>`
+
 ### `<CloseOnLostFocus>`
 - Default: `False`
 - Type: `Boolean`
