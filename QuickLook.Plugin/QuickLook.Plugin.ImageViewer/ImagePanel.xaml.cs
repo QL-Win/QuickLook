@@ -17,6 +17,7 @@
 
 using Microsoft.Win32;
 using QuickLook.Common.Annotations;
+using QuickLook.Common.Commands;
 using QuickLook.Common.ExtensionMethods;
 using QuickLook.Common.Helpers;
 using QuickLook.Common.Plugin;
@@ -47,6 +48,10 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
     private ContextObject _contextObject;
     private Point? _dragInitPos;
     private Uri _imageSource;
+    private readonly KeyBinding _rotateRight;
+    private readonly KeyBinding _rotateLeft;
+    private Window _window;
+    private int _rotation;
     private bool _isZoomFactorFirstSet = true;
     private DateTime _lastZoomTime = DateTime.MinValue;
     private double _maxZoomFactor = 3d;
@@ -84,6 +89,16 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
                 : Visibility.Collapsed;
 
         buttonBackgroundColour.Click += OnBackgroundColourOnClick;
+
+        _rotateRight = new KeyBinding(new RelayCommand(() => Rotate(90)), Key.R, ModifierKeys.Control);
+        _rotateLeft = new KeyBinding(new RelayCommand(() => Rotate(-90)), Key.R, ModifierKeys.Control | ModifierKeys.Shift);
+        Loaded += (_, _) =>
+        {
+            _window = Window.GetWindow(this);
+            _window?.InputBindings.Add(_rotateRight);
+            _window?.InputBindings.Add(_rotateLeft);
+        };
+        Unloaded += (_, _) => RemoveRotationShortcuts();
 
         SizeChanged += ImagePanel_SizeChanged;
         viewPanelImage.DoZoomToFit += (sender, e) => DoZoomToFit();
@@ -331,6 +346,7 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
 
     public void Dispose()
     {
+        RemoveRotationShortcuts();
         viewPanelImage?.Dispose();
         viewPanelImage = null;
     }
@@ -553,6 +569,23 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
         viewPanel.ScrollToVerticalOffset(point.Y);
     }
 
+    private void RemoveRotationShortcuts()
+    {
+        _window?.InputBindings.Remove(_rotateRight);
+        _window?.InputBindings.Remove(_rotateLeft);
+        _window = null;
+    }
+
+    private void Rotate(int degrees)
+    {
+        if (viewPanelImage.Source == null)
+            return;
+
+        _rotation = (_rotation + degrees + 360) % 360;
+        UpdateZoomToFitFactor();
+        ApplyZoom(ZoomToFit ? ZoomToFitFactor : ZoomFactor, false);
+    }
+
     public void DoZoomToFit()
     {
         UpdateZoomToFitFactor();
@@ -568,10 +601,12 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
             return;
         }
 
-        var factor = Math.Min(viewPanel.ActualWidth / viewPanelImage.Source.Width,
-            viewPanel.ActualHeight / viewPanelImage.Source.Height);
+        var width = viewPanelImage.Source.Width;
+        var height = viewPanelImage.Source.Height;
+        if (_rotation is 90 or 270)
+            (width, height) = (height, width);
 
-        ZoomToFitFactor = factor;
+        ZoomToFitFactor = Math.Min(viewPanel.ActualWidth / width, viewPanel.ActualHeight / height);
     }
 
     public void ResetZoom()
@@ -604,6 +639,11 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
                 ZoomToFit = false;
         }
 
+        ApplyZoom(factor, suppressEvent);
+    }
+
+    private void ApplyZoom(double factor, bool suppressEvent)
+    {
         factor = Math.Max(factor, MinZoomFactor);
         factor = Math.Min(factor, MaxZoomFactor);
 
@@ -613,7 +653,10 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
             ? new Point(viewPanelImage.Source.Width / 2, viewPanelImage.Source.Height / 2)
             : Mouse.GetPosition(viewPanelImage);
 
-        viewPanelImage.LayoutTransform = new ScaleTransform(factor, factor);
+        var scale = new ScaleTransform(factor, factor);
+        viewPanelImage.LayoutTransform = _rotation == 0
+            ? scale
+            : new TransformGroup { Children = { scale, new RotateTransform(_rotation) } };
 
         viewPanel.InvalidateMeasure();
 
