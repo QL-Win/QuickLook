@@ -178,6 +178,13 @@ CComPtr<IShellBrowser> Shell32::getExplorerBrowser(HWND hwndfgw)
     if (FAILED(psw.CoCreateInstance(CLSID_ShellWindows)))
         return nullptr;
 
+    // Background tabs can also be visible. Explorer keeps the active tab first
+    // in Z order, which can differ from the IShellWindows enumeration order.
+    auto tab = FindWindowEx(hwndfgw, nullptr, L"ShellTabWindowClass", nullptr);
+    while (tab && !IsWindowVisible(tab))
+        tab = FindWindowEx(hwndfgw, tab, L"ShellTabWindowClass", nullptr);
+    const auto target = tab ? tab : hwndfgw;
+
     auto count = 0L;
     psw->get_Count(&count);
 
@@ -201,11 +208,7 @@ CComPtr<IShellBrowser> Shell32::getExplorerBrowser(HWND hwndfgw)
             continue;
 
         HWND phwnd;
-        if (FAILED(psb->GetWindow(&phwnd)))
-            continue;
-
-        // A tabbed Explorer exposes a child HWND for each tab. Skip hidden tabs.
-        if (phwnd != hwndfgw && (GetParent(phwnd) != hwndfgw || !IsWindowVisible(phwnd)))
+        if (FAILED(psb->GetWindow(&phwnd)) || phwnd != target)
             continue;
 
         if (HelperMethods::IsCursorActivated(0))
