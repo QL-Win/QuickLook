@@ -26,7 +26,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
-using UtfUnknown;
 
 namespace QuickLook.Plugin.MarkdownViewer;
 
@@ -76,8 +75,7 @@ public class MarkdownPanel : WebpagePanel
     protected string GenerateMarkdownHtml(string path)
     {
         var bytes = File.ReadAllBytes(path);
-        var encoding = CharsetDetector.DetectFromBytes(bytes).Detected?.Encoding ?? Encoding.Default;
-        var content = encoding.GetString(bytes);
+        var content = MarkdownEncoding.Decode(bytes);
         content = PrepareMarkdownContent(path, content);
 
         var template = ReadString("/md2html.html");

@@ -4,6 +4,7 @@
 
 ## 4.6.1
 
+- Fix garbled characters in Markdown previews when UTF-8 without a BOM is ranked below a legacy encoding [#877](https://github.com/QL-Win/QuickLook/issues/877)
 - Add Snap Layouts to the maximize button on Windows 11 [#2095](https://github.com/QL-Win/QuickLook/issues/2095)
 - Remove x86 (32-bit) support, QuickLook now requires 64-bit Windows [#1609](https://github.com/QL-Win/QuickLook/issues/1609)
 - Fix CSV preview only allowing a single cell to be selected and copied [#2092](https://github.com/QL-Win/QuickLook/issues/2092)
