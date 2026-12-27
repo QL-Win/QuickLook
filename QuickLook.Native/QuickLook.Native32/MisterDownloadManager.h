@@ -19,7 +19,7 @@
 
 #include "stdafx.h"
 
-class MDM
+class MisterDownloadManager
 {
 public:
     static bool MatchWindow(HWND hwnd);

@@ -57,7 +57,7 @@
     <ClInclude Include="JsonReader.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="MDM.h">
+    <ClInclude Include="MisterDownloadManager.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
@@ -101,7 +101,7 @@
     <ClCompile Include="IDMan.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="MDM.cpp">
+    <ClCompile Include="MisterDownloadManager.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

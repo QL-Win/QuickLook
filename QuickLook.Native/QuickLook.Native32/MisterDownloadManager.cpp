@@ -16,7 +16,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "stdafx.h"
-#include "MDM.h"
+#include "MisterDownloadManager.h"
 #include "JsonReader.h"
 #include <UIAutomation.h>
 #include <mutex>
@@ -203,7 +203,7 @@ namespace
     }
 }
 
-bool MDM::MatchWindow(HWND hwnd)
+bool MisterDownloadManager::MatchWindow(HWND hwnd)
 {
     constexpr WCHAR prefix[] = L"Mister Download Manager ";
     WCHAR title[64], executable[MAX_PATH_EX];
@@ -211,7 +211,7 @@ bool MDM::MatchWindow(HWND hwnd)
            wcsncmp(title, prefix, _countof(prefix) - 1) == 0 && GetExecutable(hwnd, executable);
 }
 
-void MDM::GetSelected(PWCHAR buffer)
+void MisterDownloadManager::GetSelected(PWCHAR buffer)
 {
     const auto hwnd = GetForegroundWindow();
     WCHAR executable[MAX_PATH_EX];
