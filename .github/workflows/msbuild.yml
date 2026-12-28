@@ -38,7 +38,7 @@ jobs:
       with:
         submodules: recursive
         fetch-depth: 0
-        ref: master
+        persist-credentials: false
 
     - name: Add MSBuild to PATH
       uses: microsoft/setup-msbuild@v3
@@ -69,10 +69,16 @@ jobs:
     # don't run in parallel - wait for build to complete first
     needs: build
     
-    # one of the steps uses container action which is Linux only
     runs-on: ubuntu-latest
     
-    permissions: write-all
+    # replacing the release files and moving the "latest" tag both need contents: write, nothing else does
+    permissions:
+      contents: write
+    
+    # one publish at a time. By default a late older run would cancel a newer one that is waiting, "max" keeps both
+    concurrency:
+      group: publish-latest
+      queue: max
     
     # only run this job on push events, not pull_request
     if: github.event_name == 'push'
@@ -83,11 +89,48 @@ jobs:
         name: quicklook-build-files
     
     - name: Update latest release
-      # see https://github.com/pyTooling/Actions/tree/r6/releaser
-      uses: pyTooling/Actions/releaser@c58169077d7a6289af1885bb0711eb263a57727d # r6
-      with:
-        tag: latest
-        rm: true
-        token: ${{ secrets.GITHUB_TOKEN }}
-        files: QuickLook-*.*
-        
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        # a newer commit may have been published while this one was building: leave its tag and files alone
+        force=false
+        latest_sha=$(gh api "repos/$GH_REPO/git/matching-refs/tags/latest" --jq '.[] | select(.ref == "refs/tags/latest") | .object.sha')
+        if [ -n "$latest_sha" ]; then
+          status=$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...$latest_sha" --jq .status)
+          case "$status" in
+            ahead) echo "latest is already at $latest_sha, which is newer than $GITHUB_SHA: nothing to publish"; exit 0 ;;
+            behind | identical) ;;
+            diverged) force=true ;; # master was rewritten, there is no fast-forward to this commit
+            *) echo "unexpected comparison with latest: $status"; exit 1 ;;
+          esac
+        fi
+
+        # create the pre-release if it does not exist yet
+        gh release view latest > /dev/null || gh release create latest --prerelease --title latest --notes "" --target "$GITHUB_SHA"
+
+        # add the new files next to the previous build, which stays available if an upload fails
+        asset() { gh release view latest --json assets --jq ".assets[] | select(.name == \"$1\") | .$2"; }
+        for file in QuickLook-*.*; do
+          state=$(asset "$file" state)
+          # the version in the name comes from the commit, so a complete file is from an earlier attempt of this run
+          if [ "$state" = uploaded ]; then continue; fi
+          # what a failed upload leaves behind is empty and blocks the name
+          if [ -n "$state" ]; then gh release delete-asset latest "$file" --yes; fi
+          gh release upload latest "$file"
+          digest=$(asset "$file" digest)
+          if [ "$digest" != "sha256:$(sha256sum "$file" | cut -d ' ' -f 1)" ]; then
+            echo "$file did not arrive complete"
+            gh release delete-asset latest "$file" --yes
+            exit 1
+          fi
+        done
+
+        # move the "latest" tag to the commit that was built
+        gh api --method PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force="$force" --silent
+
+        # remove the files of the previous builds
+        published=$(gh release view latest --json assets --jq '.assets[].name | select(startswith("QuickLook-"))')
+        for file in $published; do
+          if [ ! -e "$file" ]; then gh release delete-asset latest "$file" --yes; fi
+        done
