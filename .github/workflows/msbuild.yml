@@ -1,4 +1,9 @@
 # run a build for the latest version and upload the artifacts to a "latest" pre-release
+#
+# The commits of the actions used here are recorded in actions.lock. After adding or changing a "uses:" line,
+# in this file or in a new workflow, regenerate it from the root of the repository and commit it with the change:
+#   gh extension install github/gh-actions-lock   (once, needs the GitHub CLI)
+#   gh actions-lock
 
 name: build
 
@@ -34,14 +39,14 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v4.4.0
       with:
         submodules: recursive
         fetch-depth: 0
         persist-credentials: false
 
     - name: Add MSBuild to PATH
-      uses: microsoft/setup-msbuild@v3
+      uses: microsoft/setup-msbuild@v3.0.0
 
     - name: Restore NuGet packages
       working-directory: ${{env.GITHUB_WORKSPACE}}
@@ -60,7 +65,7 @@ jobs:
       run: .\Scripts\pack-setup.ps1
 
     # upload msi, zip, and setup exe artifacts so the publish job below can download and then update latest release via Linux
-    - uses: actions/upload-artifact@v6
+    - uses: actions/upload-artifact@v6.0.0
       with:
         name: quicklook-build-files
         path: Build/QuickLook-*.*
@@ -84,7 +89,7 @@ jobs:
     if: github.event_name == 'push'
     
     steps:
-    - uses: actions/download-artifact@v6
+    - uses: actions/download-artifact@v6.0.0
       with:
         name: quicklook-build-files
     
