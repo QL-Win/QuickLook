@@ -94,6 +94,9 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
         _rotateLeft = new KeyBinding(new RelayCommand(() => Rotate(-90)), Key.R, ModifierKeys.Control | ModifierKeys.Shift);
         Loaded += (_, _) =>
         {
+            if (!EnableRotation)
+                return;
+
             _window = Window.GetWindow(this);
             _window?.InputBindings.Add(_rotateRight);
             _window?.InputBindings.Add(_rotateLeft);
@@ -137,6 +140,9 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
         Theme = ContextObject.Theme;
         CanvasTheme = LoadCanvasTheme();
     }
+
+    // Set before the panel is loaded. Other hosts, such as PdfViewer, redraw without the rotation
+    public bool EnableRotation { get; set; }
 
     public bool ZoomWithControlKey
     {
@@ -620,6 +626,10 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
         if (viewPanelImage?.Source == null)
             return;
 
+        // fit can be below the manual minimum, so zooming out from there must not jump up to it
+        if (!isToFit && factor < ZoomFactor && ZoomFactor < MinZoomFactor)
+            return;
+
         // pause when fit width
         if (ZoomFactor < ZoomToFitFactor && factor > ZoomToFitFactor
             || ZoomFactor > ZoomToFitFactor && factor < ZoomToFitFactor)
@@ -644,7 +654,10 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
 
     private void ApplyZoom(double factor, bool suppressEvent)
     {
-        factor = Math.Max(factor, MinZoomFactor);
+        // the manual minimum must not stop large images from fitting
+        if (factor != ZoomToFitFactor || factor <= 0)
+            factor = Math.Max(factor, MinZoomFactor);
+
         factor = Math.Min(factor, MaxZoomFactor);
 
         ZoomFactor = factor;

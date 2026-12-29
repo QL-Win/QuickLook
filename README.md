@@ -491,6 +491,8 @@ flowchart TB
 | Key | Action |
 |-----|--------|
 | <kbd>Wheel</kbd> | Zoom (images) |
+| <kbd>Ctrl</kbd>+<kbd>R</kbd> | Rotate image right (click the preview first) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> | Rotate image left (click the preview first) |
 | <kbd>Ctrl</kbd>+<kbd>Wheel</kbd> | Zoom (PDFs and plain text) |
 | <kbd>Ctrl</kbd>+<kbd>0</kbd> | Reset text zoom |
 | <kbd>L-Click Drag</kbd> | Rotate 3D |
