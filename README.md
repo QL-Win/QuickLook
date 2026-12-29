@@ -386,7 +386,7 @@ scoop install quicklook
 
 <br>
 
-<a href="https://github.com/QL-Win/QuickLook/releases/">
+<a href="https://github.com/QL-Win/QuickLook/releases/tag/latest">
   <img src="https://img.shields.io/badge/Try-Nightly_Builds-FF6D00?style=for-the-badge&logo=github-actions&logoColor=white" alt="Nightly Builds">
 </a>
 
