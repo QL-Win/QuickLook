@@ -880,7 +880,7 @@ Every User Matters
 
 <br>
 
-<a href="https://ql-win.github.io/QuickLook-Website/">
+<a href="https://quicklook.fluenteam.app">
   <img src="https://img.shields.io/badge/🏠_Visit_Homepage-white?style=for-the-badge" alt="Homepage">
 </a>
 <a href="https://github.com/QL-Win/QuickLook/wiki">
