@@ -8,14 +8,12 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
-      - 'LICENSE*'
       - '.github/ISSUE_TEMPLATE/**'
   pull_request:
     branches: [ "master" ]
     paths-ignore:
       - '**.md'
       - 'docs/**'
-      - 'LICENSE*'
       - '.github/ISSUE_TEMPLATE/**'
   workflow_dispatch:
 
