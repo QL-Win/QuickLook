@@ -100,11 +100,31 @@ internal partial class TrayIconManager : IDisposable
                 new TrayMenuItem()
                 {
                     Header = TranslationHelper.Get("Icon_OpenDataFolder"),
-                    Command = new RelayCommand(() => Process.Start(new ProcessStartInfo(SettingHelper.LocalDataPath)
+                    Command = new RelayCommand(() =>
                     {
-                        UseShellExecute = true,
-                        Verb = "open",
-                    })),
+                        var folder = SettingHelper.LocalDataPath;
+                        if (App.IsUWP && !App.IsPortable)
+                        {
+                            try
+                            {
+                                // Explorer cannot see the Store app's merged AppData view.
+                                var cache = Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path;
+                                var redirected = Path.Combine(cache, @"Roaming\pooi.moe\QuickLook");
+                                if (File.Exists(Path.Combine(redirected, "QuickLook.config")))
+                                    folder = redirected;
+                            }
+                            catch (Exception e)
+                            {
+                                Debug.WriteLine(e);
+                            }
+                        }
+
+                        Process.Start(new ProcessStartInfo(folder)
+                        {
+                            UseShellExecute = true,
+                            Verb = "open",
+                        });
+                    }),
                 },
                 _itemAutorun = new TrayMenuItem()
                 {
