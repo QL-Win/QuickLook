@@ -23,6 +23,9 @@ namespace QuickLook.NativeMethods;
 internal static class User32
 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern nint FindWindow(string className, string windowName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern MessageBoxResult MessageBoxW(nint hWnd, string text, string caption, MessageBoxType type);
 
     [Flags]
@@ -149,6 +152,7 @@ internal static class User32
     }
 
     public const int WM_SETCURSOR = 0x0020;
+    public const int WM_NCDESTROY = 0x0082;
     public const int WM_NCHITTEST = 0x0084;
     public const int WM_NCMOUSEMOVE = 0x00A0;
     public const int WM_NCLBUTTONDOWN = 0x00A1;

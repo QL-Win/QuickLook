@@ -17,6 +17,7 @@
 
 using QuickLook.Common.Plugin;
 using QuickLook.Plugin.ImageViewer;
+using QuickLook.Plugin.ThumbnailViewer.Providors;
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -37,6 +38,10 @@ public sealed class Plugin : IViewer
 
     public bool CanHandle(string path)
     {
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        if (CraftProvider.Supports(extension))
+            return !Directory.Exists(path) && CraftProvider.HasPreview(path);
+
         return !Directory.Exists(path)
             && Path.GetExtension(path).ToLowerInvariant() is
                 ".cdr" or ".fig" or ".kra" or ".pdn" or ".pip" or ".pix" or ".sketch" or ".xd" or ".xmind";
@@ -61,7 +66,7 @@ public sealed class Plugin : IViewer
         {
             using Stream imageData = Handler.ViewImage(path);
 
-            if (imageData is null) return;
+            if (imageData is null) { context.IsBusy = false; return; }
 
             BitmapImage bitmap = imageData.ReadAsBitmapImage();
 

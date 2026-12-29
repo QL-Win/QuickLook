@@ -153,7 +153,27 @@ public partial class TextViewerPanel : TextEditor, IDisposable
     {
         e.Handled = true;
 
-        ScrollToVerticalOffset(VerticalOffset - e.Delta);
+        if (Keyboard.Modifiers != ModifierKeys.Control)
+        {
+            ScrollToVerticalOffset(VerticalOffset - e.Delta);
+            return;
+        }
+
+        double size = Math.Max(1d, Math.Min(72d, FontSize + e.Delta / 120d));
+        if (FontSize == size)
+            return;
+
+        // Keep the first visible text in view when the line height changes.
+        var view = TextArea.TextView;
+        var top = VerticalOffset > 0 ? view.GetPosition(new Point(0, VerticalOffset)) : null;
+        FontSize = size;
+        if (top is { } position)
+        {
+            // Recalculate wrapped line heights before restoring the scroll offset.
+            UpdateLayout();
+            // Stay just inside the line so rounding cannot select the previous wrapped line.
+            ScrollToVerticalOffset(view.GetVisualPosition(position, VisualYPosition.LineTop).Y + 0.01);
+        }
     }
 
     private void Viewer_ManipulationDelta(object sender, ManipulationDeltaEventArgs e)
@@ -171,6 +191,24 @@ public partial class TextViewerPanel : TextEditor, IDisposable
 
     private void Viewer_KeyDown(object sender, KeyEventArgs e)
     {
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.D0 or Key.NumPad0)
+        {
+            e.Handled = true;
+            double size = Math.Max(1d, Math.Min(72d, SettingHelper.Get("FontSize", 14d, "QuickLook.Plugin.TextViewer")));
+            if (FontSize == size)
+                return;
+
+            var view = TextArea.TextView;
+            var top = VerticalOffset > 0 ? view.GetPosition(new Point(0, VerticalOffset)) : null;
+            FontSize = size;
+            if (top is { } position)
+            {
+                UpdateLayout();
+                ScrollToVerticalOffset(view.GetVisualPosition(position, VisualYPosition.LineTop).Y + 0.01);
+            }
+            return;
+        }
+
         // Support keyboard shortcuts for RTL and LTR text direction
         if (Keyboard.IsKeyDown(Key.LeftCtrl) || Keyboard.IsKeyDown(Key.RightCtrl))
         {

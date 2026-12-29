@@ -34,6 +34,7 @@ using Wpf.Ui.Violeta.Controls;
 using static QuickLook.Common.NativeMethods.Dwmapi;
 using Brush = System.Windows.Media.Brush;
 using Color = System.Windows.Media.Color;
+using ComCtl32 = QuickLook.NativeMethods.ComCtl32;
 using FontFamily = System.Windows.Media.FontFamily;
 using Size = System.Windows.Size;
 using SolidColorBrush = System.Windows.Media.SolidColorBrush;
@@ -42,6 +43,9 @@ namespace QuickLook;
 
 public partial class ViewerWindow : Window
 {
+    // Keep the native callback alive for the lifetime of every preview HWND.
+    private static readonly ComCtl32.SubclassProc HitTestSubclass = NormalizeHitTestCoordinates;
+
     private Size _customWindowSize = Size.Empty;
     private bool _ignoreNextWindowSizeChange;
     private string _path = string.Empty;
@@ -200,7 +204,25 @@ public partial class ViewerWindow : Window
 
         EnableSnapLayout();
 
+        // In a 64-bit process, MAKELPARAM casts MAKELONG(x, y) to DWORD before widening it
+        // to LPARAM. For negative Y, this zero extension can cause
+        // WindowChrome's IntPtr.ToInt32() to overflow when handling WM_NCHITTEST.
+        // https://github.com/QL-Win/QuickLook/issues/1996
+        if (Environment.Is64BitProcess &&
+            !ComCtl32.SetWindowSubclass(new WindowInteropHelper(this).Handle, HitTestSubclass, 0, 0))
+            Trace.TraceWarning("Failed to install the preview window hit-test subclass.");
+
         ApplyWindowBackgroundEffects();
+    }
+
+    private static nint NormalizeHitTestCoordinates(nint hwnd, int msg, nint wParam, nint lParam, nuint id, nuint data)
+    {
+        if (msg == NativeMethods.User32.WM_NCHITTEST)
+            lParam = unchecked((int)lParam);
+        else if (msg == NativeMethods.User32.WM_NCDESTROY)
+            ComCtl32.RemoveWindowSubclass(hwnd, HitTestSubclass, id);
+
+        return ComCtl32.DefSubclassProc(hwnd, msg, wParam, lParam);
     }
 
     protected override void OnContentRendered(EventArgs e)

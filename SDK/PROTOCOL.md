@@ -167,7 +167,7 @@ While a preview is open, QuickLook follows the selection of Explorer, the deskto
 
 ## 8. Keyboard handling
 
-QuickLook's global keyboard hook reacts to Space, Enter, the arrow keys, Esc, F5 and F11 only when the foreground window belongs to a file manager it supports natively: Explorer, the desktop, file dialogs, Everything, Directory Opus, Multi Commander, Internet Download Manager, File Pilot and DeskBox. In every other application the keys go to the application unchanged. The host handles them and sends requests, for example:
+QuickLook's global keyboard hook reacts to Space, Enter, the arrow keys, Esc, F5 and F11 only when the foreground window belongs to a file manager it supports natively. These include Explorer, the desktop, file dialogs, Everything, Directory Opus, Multi Commander, Internet Download Manager, Mister Download Manager, File Pilot and DeskBox. In every other application the keys go to the application unchanged. The host handles them and sends the corresponding requests.
 
 | Key in the host | Request |
 | --- | --- |

@@ -157,6 +157,19 @@ pub struct State {
     pub path: Option<PathBuf>,
 }
 
+impl State {
+    /// Encodes the preview state as a single JSON object, as printed by `quicklook-cli state`.
+    pub fn to_json(&self) -> String {
+        let mut out = format!(r#"{{"visible":{},"owned":{},"path":"#, self.visible, self.owned);
+        match &self.path {
+            Some(path) => json::write_string(&mut out, &path.to_string_lossy()),
+            None => out.push_str("null"),
+        }
+        out.push('}');
+        out
+    }
+}
+
 /// The running QuickLook.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerInfo {

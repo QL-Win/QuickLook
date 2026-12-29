@@ -5,8 +5,16 @@ name: build
 on:
   push:
     branches: [ "master" ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
   pull_request:
     branches: [ "master" ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
   workflow_dispatch:
 
 env:
@@ -82,5 +90,4 @@ jobs:
         rm: true
         token: ${{ secrets.GITHUB_TOKEN }}
         files: QuickLook-*.*
-
-
+        

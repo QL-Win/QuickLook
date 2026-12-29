@@ -89,6 +89,8 @@ public class SvgImagePanel : WebpagePanel, IWebImagePanel
         }
     }
 
+    public virtual bool ManagesBusyState => false;
+
     public virtual void Preview(string path)
     {
         FallbackPath = Path.GetDirectoryName(path);

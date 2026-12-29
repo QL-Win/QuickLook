@@ -10,9 +10,9 @@
 <div align="center">
 
 <h3>
-  <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/refs/heads/master/Emojis/Activities/Magic%20Wand.png" width="25" height="25" />
+  <img src="https://em-content.zobj.net/source/microsoft-teams/337/magic-wand_1fa84.png" width="25" height="25" />
   <i>Instant File Previews, Just Press Space</i>
-  <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/refs/heads/master/Emojis/Activities/Magic%20Wand.png" width="25" height="25" />
+  <img src="https://em-content.zobj.net/source/microsoft-teams/337/magic-wand_1fa84.png" width="25" height="25" />
 </h3>
 
 **The most powerful Quick Look implementation for Windows**
@@ -28,7 +28,7 @@
 
 <!-- Animated Badges -->
 <p>
-  <a href="https://ql-win.github.io/QuickLook/">
+  <a href="https://quicklook.fluenteam.app/">
     <img src="https://img.shields.io/badge/🌐_Official_Website-Visit_Now-00D9FF?style=for-the-badge&labelColor=000000" alt="Official Website">
   </a>
   <a href="https://github.com/QL-Win/QuickLook/releases">
@@ -64,25 +64,25 @@
   <tr>
     <td align="center" width="16.66%">
       <a href="#-the-problem">
-        <img src="https://github.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/blob/master/Emojis/Objects/Light%20Bulb.png?raw=true" width="30"><br>
+        <img src="https://em-content.zobj.net/source/microsoft-teams/337/light-bulb_1f4a1.png" width="30"><br>
         <b>The Problem</b>
       </a>
     </td>
     <td align="center" width="16.66%">
       <a href="#-superpowers">
-        <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Travel%20and%20places/Rocket.png" width="30"><br>
+        <img src="https://em-content.zobj.net/source/microsoft-teams/337/rocket_1f680.png" width="30"><br>
         <b>Superpowers</b>
       </a>
     </td>
     <td align="center" width="16.66%">
       <a href="#-get-started">
-        <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Package.png" width="30"><br>
+        <img src="https://em-content.zobj.net/source/microsoft-teams/337/package_1f4e6.png" width="30"><br>
         <b>Get Started</b>
       </a>
     </td>
     <td align="center" width="16.66%">
       <a href="#-extend">
-        <img src="https://github.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/blob/master/Emojis/Activities/Puzzle%20Piece.png?raw=true" width="30"><br>
+        <img src="https://em-content.zobj.net/source/microsoft-teams/337/puzzle-piece_1f9e9.png" width="30"><br>
         <b>Extend</b>
       </a>
     </td>
@@ -94,7 +94,7 @@
     </td>
     <td align="center" width="16.66%">
       <a href="#-community">
-        <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Beating%20Heart.png" width="30"><br>
+        <img src="https://em-content.zobj.net/source/microsoft-teams/337/beating-heart_1f493.png" width="30"><br>
         <b>Community</b>
       </a>
     </td>
@@ -165,7 +165,7 @@ flowchart TB
 
 ### ⚡️ **Lightning Speed**
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Travel%20and%20places/High%20Voltage.png" width="60">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/high-voltage_26a1.png" width="60">
 
 **Instant previews** with zero lag
 
@@ -178,7 +178,7 @@ Hardware-accelerated rendering
 
 ### 🎨 **Gorgeous Design**
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Activities/Artist%20Palette.png" width="60">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/artist-palette_1f3a8.png" width="60">
 
 **Fluent Design System** integration
 
@@ -191,7 +191,7 @@ Touch-optimized interface
 
 ### 🌈 **100+ Formats**
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Travel%20and%20places/Rainbow.png" width="60">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/rainbow_1f308.png" width="60">
 
 Images, videos, documents, code
 
@@ -257,7 +257,7 @@ Extensible with [60+ community plugins](https://github.com/QL-Win/QuickLook/wiki
 
 **File Explorer**
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/File%20Folder.png" width="50">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/file-folder_1f4c1.png" width="50">
 
 Native integration
 
@@ -266,7 +266,7 @@ Native integration
 
 **Open/Save Dialogs**
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Desktop%20Computer.png" width="50">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/desktop-computer_1f5a5-fe0f.png" width="50">
 
 System-wide support
 
@@ -275,7 +275,7 @@ System-wide support
 
 **3rd Party Managers**
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Toolbox.png" width="50">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/toolbox_1f9f0.png" width="50">
 
 Total Commander, xplorer²
 
@@ -284,7 +284,7 @@ Total Commander, xplorer²
 
 **Cloud Storage**
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Travel%20and%20places/Cloud.png" width="50">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/cloud_2601-fe0f.png" width="50">
 
 OneDrive, Dropbox ready
 
@@ -310,7 +310,7 @@ OneDrive, Dropbox ready
 <tr>
 <td align="center" width="25%">
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Mobile%20Phone.png" width="70">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/mobile-phone_1f4f1.png" width="70">
 
 ### **Microsoft Store**
 
@@ -331,7 +331,7 @@ OneDrive, Dropbox ready
 </td>
 <td align="center" width="25%">
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Package.png" width="70">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/package_1f4e6.png" width="70">
 
 ### **Installer**
 
@@ -352,7 +352,7 @@ OneDrive, Dropbox ready
 </td>
 <td align="center" width="25%">
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Food/Beer%20Mug.png" width="70">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/beer-mug_1f37a.png" width="70">
 
 ### **Scoop**
 
@@ -374,7 +374,7 @@ scoop install quicklook
 </td>
 <td align="center" width="25%">
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Travel%20and%20places/Crescent%20Moon.png" width="70">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/crescent-moon_1f319.png" width="70">
 
 ### **Nightly**
 
@@ -386,7 +386,7 @@ scoop install quicklook
 
 <br>
 
-<a href="https://github.com/QL-Win/QuickLook/releases/">
+<a href="https://github.com/QL-Win/QuickLook/releases/tag/latest">
   <img src="https://img.shields.io/badge/Try-Nightly_Builds-FF6D00?style=for-the-badge&logo=github-actions&logoColor=white" alt="Nightly Builds">
 </a>
 
@@ -491,7 +491,8 @@ flowchart TB
 | Key | Action |
 |-----|--------|
 | <kbd>Wheel</kbd> | Zoom (images) |
-| <kbd>Ctrl</kbd>+<kbd>Wheel</kbd> | Zoom (PDFs) |
+| <kbd>Ctrl</kbd>+<kbd>Wheel</kbd> | Zoom (PDFs and plain text) |
+| <kbd>Ctrl</kbd>+<kbd>0</kbd> | Reset text zoom |
 | <kbd>L-Click Drag</kbd> | Rotate 3D |
 | <kbd>M-Click Drag</kbd> | Pan 3D |
 
@@ -530,7 +531,7 @@ flowchart TB
 <tr>
 <td align="center" width="50%">
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Clipboard.png" width="80">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/clipboard_1f4cb.png" width="80">
 
 ### **OfficeViewer**
 
@@ -553,7 +554,7 @@ Preview **Word, Excel & PowerPoint** files
 </td>
 <td align="center" width="50%">
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Page%20Facing%20Up.png" width="80">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/page-facing-up_1f4c4.png" width="80">
 
 ### **PdfViewer-Native**
 
@@ -578,7 +579,7 @@ Modern, fast, feature-rich
 <tr>
 <td align="center" width="50%">
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Printer.png" width="80">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/printer_1f5a8-fe0f.png" width="80">
 
 ### **PDLViewer**
 
@@ -601,7 +602,7 @@ Perfect for designers
 </td>
 <td align="center" width="50%">
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Triangular%20Ruler.png" width="80">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/triangular-ruler_1f4d0.png" width="80">
 
 ### **CADImport**
 
@@ -705,7 +706,7 @@ You should find several folders. Remove the one you do not want to use.
 <tr>
 <td align="center" width="33%">
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Speech%20Balloon.png" width="80">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/speech-balloon_1f4ac.png" width="80">
 
 ### **QQ Group**
 
@@ -722,7 +723,7 @@ Join our Chinese community
 </td>
 <td align="center" width="33%">
 
-<img src="https://github.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/blob/master/Emojis/Travel%20and%20places/Globe%20with%20Meridians.png?raw=true" width="80">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/globe-with-meridians_1f310.png" width="80">
 
 ### **Translate**
 
@@ -739,7 +740,7 @@ Make it accessible
 </td>
 <td align="center" width="33%">
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Star-Struck.png" width="80">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/star-struck_1f929.png" width="80">
 
 ### **Star Us**
 
@@ -791,7 +792,7 @@ Interested in contributing? Check out our development resources:
 <tr>
 <td align="center" width="25%">
 
-<img src="https://github.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/blob/master/Emojis/Activities/Artist%20Palette.png?raw=true" width="60">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/artist-palette_1f3a8.png" width="60">
 
 **Design Team**
 
@@ -805,7 +806,7 @@ Interested in contributing? Check out our development resources:
 </td>
 <td align="center" width="25%">
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Nerd%20Face.png" width="60">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/nerd-face_1f913.png" width="60">
 
 **Contributors**
 
@@ -816,7 +817,7 @@ Interested in contributing? Check out our development resources:
 </td>
 <td align="center" width="25%">
 
-<img src="https://github.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/blob/master/Emojis/Objects/Books.png?raw=true" width="60">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/books_1f4da.png" width="60">
 
 **Open Source**
 
@@ -827,7 +828,7 @@ Interested in contributing? Check out our development resources:
 </td>
 <td align="center" width="25%">
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Smiling%20Face%20with%20Hearts.png" width="60">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/smiling-face-with-hearts_1f970.png" width="60">
 
 **You!**
 
@@ -879,7 +880,7 @@ Every User Matters
 
 <br>
 
-<a href="https://ql-win.github.io/QuickLook/">
+<a href="https://quicklook.fluenteam.app">
   <img src="https://img.shields.io/badge/🏠_Visit_Homepage-white?style=for-the-badge" alt="Homepage">
 </a>
 <a href="https://github.com/QL-Win/QuickLook/wiki">
@@ -892,13 +893,13 @@ Every User Matters
   <img src="https://img.shields.io/badge/📦_Download-white?style=for-the-badge" alt="Download">
 </a>
 
-<a href="https://github.com/QL-Win/QuickLook/tree/master/docs">
+<a href="https://github.com/QL-Win/QuickLook-Website">
   <img src="https://img.shields.io/badge/🌐_Help maintain the homepage-00D9FF?style=for-the-badge&labelColor=000000">
 </a>
 
 <br><br>
 
-<sub>Note: The official website content may be inaccurate or out of date. To help maintain the site, please submit a PR that edits <a href="https://github.com/QL-Win/QuickLook/tree/master/docs">docs/</a></sub>
+<sub>Note: The official website content may be inaccurate or out of date. To help maintain the site, please submit a pull request to <a href="https://github.com/QL-Win/QuickLook-Website">QuickLook-Website</a>.</sub>
 
 <br>
 
@@ -907,9 +908,9 @@ Every User Matters
 <br>
 
 <!-- Animated Emojis Footer -->
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Travel%20and%20places/Rocket.png" width="25">
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Beating%20Heart.png" width="25">
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Star-Struck.png" width="25">
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/refs/heads/master/Emojis/Travel%20and%20places/Star.png" width="25">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/rocket_1f680.png" width="25">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/beating-heart_1f493.png" width="25">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/star-struck_1f929.png" width="25">
+<img src="https://em-content.zobj.net/source/microsoft-teams/337/star_2b50.png" width="25">
 
 </div>

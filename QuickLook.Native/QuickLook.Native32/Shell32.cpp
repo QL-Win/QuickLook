@@ -24,8 +24,10 @@
 #include "DOpus.h"
 #include "MultiCommander.h"
 #include "IDMan.h"
+#include "MisterDownloadManager.h"
 #include "FilePilot.h"
 #include "DeskBox.h"
+#include "QDir.h"
 
 using namespace std;
 
@@ -52,6 +54,10 @@ Shell32::FocusedWindowType Shell32::GetFocusedWindowType()
     {
         return EVERYTHING;
     }
+    if (wcsncmp(classBuffer, L"ATL:", 4) == 0 && QDir::GetFocusedList(hwndfg))
+        return QDIR;
+    if (wcscmp(classBuffer, L"Window Class") == 0 && MisterDownloadManager::MatchWindow(hwndfg))
+        return MDM;
     if (FilePilot::MatchWindow(hwndfg))
     {
         return FILEPILOT;
@@ -132,8 +138,14 @@ void Shell32::GetCurrentSelection(PWCHAR buffer)
     case IDM:
         IDMan::GetSelected(buffer);
         break;
+    case MDM:
+        MisterDownloadManager::GetSelected(buffer);
+        break;
     case FILEPILOT:
         FilePilot::GetSelected(buffer);
+        break;
+    case QDIR:
+        QDir::GetSelected(buffer);
         break;
     case DESKBOX:
         DeskBox::GetSelected(buffer);

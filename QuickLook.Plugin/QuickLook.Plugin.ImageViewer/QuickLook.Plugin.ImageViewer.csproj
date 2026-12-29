@@ -57,6 +57,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="OpenMcdf" Version="3.4.0" PrivateAssets="all" />
         <PackageReference Include="fo-dicom" Version="5.2.6">
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>

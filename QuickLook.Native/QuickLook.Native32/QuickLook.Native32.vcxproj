@@ -218,8 +218,11 @@
     <ClInclude Include="DOpus.h" />
     <ClInclude Include="Everything.h" />
     <ClInclude Include="FilePilot.h" />
+    <ClInclude Include="QDir.h" />
     <ClInclude Include="HelperMethods.h" />
     <ClInclude Include="IDMan.h" />
+    <ClInclude Include="JsonReader.h" />
+    <ClInclude Include="MisterDownloadManager.h" />
     <ClInclude Include="MultiCommander.h" />
     <ClInclude Include="rapidxml.hpp" />
     <ClInclude Include="WoW64HookHelper.h" />
@@ -253,6 +256,7 @@
     <ClCompile Include="DOpus.cpp" />
     <ClCompile Include="Everything.cpp" />
     <ClCompile Include="FilePilot.cpp" />
+    <ClCompile Include="QDir.cpp" />
     <ClCompile Include="HelperMethods.cpp" />
     <ClCompile Include="DllExport.cpp" />
     <ClCompile Include="ContextMenuExports.cpp">
@@ -267,6 +271,7 @@
     </ClCompile>
     <ResourceCompile Include="QuickLook.ContextMenu.rc" />
     <ClCompile Include="IDMan.cpp" />
+    <ClCompile Include="MisterDownloadManager.cpp" />
     <ClCompile Include="MultiCommander.cpp" />
     <ClCompile Include="Shell32.cpp" />
     <ClCompile Include="DeskBox.cpp" />
