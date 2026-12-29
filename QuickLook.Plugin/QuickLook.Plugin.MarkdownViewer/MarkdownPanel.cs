@@ -26,6 +26,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using UtfUnknown;
 
 namespace QuickLook.Plugin.MarkdownViewer;
 
@@ -75,7 +76,24 @@ public class MarkdownPanel : WebpagePanel
     protected string GenerateMarkdownHtml(string path)
     {
         var bytes = File.ReadAllBytes(path);
-        var content = MarkdownEncoding.Decode(bytes);
+        var result = CharsetDetector.DetectFromBytes(bytes);
+        var encoding = result.Detected?.Encoding ?? Encoding.Default;
+        string content = null;
+
+        // Prefer a lower-ranked UTF-8 candidate only if the entire file is valid UTF-8.
+        if (encoding != Encoding.UTF8 && result.Details?.Any(d => d.Encoding == Encoding.UTF8) == true)
+        {
+            try
+            {
+                content = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes);
+            }
+            catch (DecoderFallbackException)
+            {
+                // Fall back to the detected encoding below.
+            }
+        }
+
+        content ??= encoding.GetString(bytes);
         content = PrepareMarkdownContent(path, content);
 
         var template = ReadString("/md2html.html");
