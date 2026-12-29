@@ -15,6 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using QuickLook.Common.Helpers;
 using QuickLook.Common.Plugin;
 using QuickLook.Plugin.ImageViewer;
 using QuickLook.Plugin.ThumbnailViewer.Providors;
@@ -38,13 +39,16 @@ public sealed class Plugin : IViewer
 
     public bool CanHandle(string path)
     {
-        string extension = Path.GetExtension(path).ToLowerInvariant();
-        if (CraftProvider.Supports(extension))
-            return !Directory.Exists(path) && CraftProvider.HasPreview(path);
+        if (Directory.Exists(path))
+            return false;
 
-        return !Directory.Exists(path)
-            && Path.GetExtension(path).ToLowerInvariant() is
-                ".cdr" or ".fig" or ".kra" or ".pdn" or ".pip" or ".pix" or ".sketch" or ".xd" or ".xmind";
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        if (extension == ".pld")
+            return PldProvider.HasPreview(path);
+        if (CraftProvider.Supports(extension))
+            return CraftProvider.HasPreview(path);
+
+        return extension is ".cdr" or ".fig" or ".kra" or ".pdn" or ".pip" or ".pix" or ".sketch" or ".xd" or ".xmind";
     }
 
     public void Prepare(string path, ContextObject context)
@@ -54,7 +58,7 @@ public sealed class Plugin : IViewer
 
     public void View(string path, ContextObject context)
     {
-        _ip = new ImagePanel
+        var panel = new ImagePanel
         {
             ContextObject = context,
             SaveAsVisibility = Visibility.Visible,
@@ -62,27 +66,40 @@ public sealed class Plugin : IViewer
             MetaIconVisibility = Visibility.Collapsed,
         };
 
+        _ip = panel;
+        context.ViewerContent = panel;
+        context.Title = Path.GetFileName(path);
+
         _ = Task.Run(() =>
         {
-            using Stream imageData = Handler.ViewImage(path);
-
-            if (imageData is null) { context.IsBusy = false; return; }
-
-            BitmapImage bitmap = imageData.ReadAsBitmapImage();
-
-            if (_ip is null) return;
-
-            _ip.Dispatcher.Invoke(() =>
+            BitmapImage bitmap = null;
+            try
             {
-                _ip.Source = bitmap;
-                _ip.DoZoomToFit();
-            });
-            context.IsBusy = false;
-            context.Title = $"{bitmap.PixelWidth}x{bitmap.PixelHeight}: {Path.GetFileName(path)}";
-        });
+                using Stream imageData = Handler.ViewImage(path);
+                bitmap = imageData?.ReadAsBitmapImage();
+            }
+            catch (Exception ex)
+            {
+                ProcessHelper.WriteLog(ex.ToString());
+            }
 
-        context.ViewerContent = _ip;
-        context.Title = $"{Path.GetFileName(path)}";
+            panel.Dispatcher.InvokeAsync(() =>
+            {
+                // The window may already be displaying another file.
+                if (_ip != panel) return;
+
+                context.IsBusy = false;
+                if (bitmap == null)
+                {
+                    context.ViewerContent = Path.GetFileName(path);
+                    return;
+                }
+
+                panel.Source = bitmap;
+                panel.DoZoomToFit();
+                context.Title = $"{bitmap.PixelWidth}x{bitmap.PixelHeight}: {Path.GetFileName(path)}";
+            });
+        });
     }
 
     public void Cleanup()

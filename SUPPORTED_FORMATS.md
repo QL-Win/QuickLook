@@ -265,13 +265,14 @@ PlantUML rendering sends the diagram source to `plantuml.com` with your consent.
 | CorelDRAW | `.cdr` |
 | Figma and Pixso | `.fig`, `.pip`, `.pix` |
 | Krita and Paint.NET | `.kra`, `.pdn` |
+| PhotoLine | `.pld` |
 | Sketch and Adobe XD | `.sketch`, `.xd` |
 | XMind mind maps | `.xmind` |
 | DesignCraft | `.designcraft`, `.dcdoc` |
 | FigCraft, PhotoCraft and TextureCraft | `.figcraft`, `.pcraft`, `.tcraft` |
 | VectorCraft documents and templates | `.vectorcraft`, `.drawcraft`, `.vctemplate` |
 
-Craft documents and templates need an embedded preview.
+PhotoLine documents need an embedded JPEG or PNG preview. Craft documents and templates need an embedded preview.
 
 ## Audio and video
 

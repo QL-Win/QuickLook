@@ -25,6 +25,7 @@ internal static class Handler
 {
     public static void Prepare(string path, ContextObject context)
     {
+        // This switch must stay in Prepare to avoid an extra method call when selecting a provider.
         (Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".cdr" => new CdrProvider(),
@@ -32,6 +33,7 @@ internal static class Handler
             ".kra" => new KraProvidor(),
             ".pdn" => new PdnProvider(),
             ".pip" or ".pix" => new PixProvidor(),
+            ".pld" => new PldProvider(),
             ".sketch" => new SketchProvidor(),
             ".xd" => new XdProvidor(),
             ".xmind" => new XmindProvidor(),
@@ -49,6 +51,7 @@ internal static class Handler
             ".kra" => new KraProvidor(),
             ".pdn" => new PdnProvider(),
             ".pip" or ".pix" => new PixProvidor(),
+            ".pld" => new PldProvider(),
             ".sketch" => new SketchProvidor(),
             ".xd" => new XdProvidor(),
             ".xmind" => new XmindProvidor(),
