@@ -555,6 +555,10 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
 
     public void DoZoomToFit()
     {
+        // A thumbnail can arrive before layout. SizeChanged will fit it once the viewport has a size.
+        if (viewPanel.ActualWidth <= 0 || viewPanel.ActualHeight <= 0)
+            return;
+
         UpdateZoomToFitFactor();
 
         Zoom(ZoomToFitFactor, false, true);
