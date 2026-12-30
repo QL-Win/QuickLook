@@ -80,8 +80,9 @@ public class MarkdownPanel : WebpagePanel
         var encoding = result.Detected?.Encoding ?? Encoding.Default;
         string content = null;
 
-        // Prefer a lower-ranked UTF-8 candidate only if the entire file is valid UTF-8.
-        if (encoding != Encoding.UTF8 && result.Details?.Any(d => d.Encoding == Encoding.UTF8) == true)
+        // Try strict UTF-8 when detection fails or ranks UTF-8 below another encoding.
+        if (encoding != Encoding.UTF8 &&
+            (result.Detected == null || result.Details?.Any(d => d.Encoding == Encoding.UTF8) == true))
         {
             try
             {
@@ -89,7 +90,7 @@ public class MarkdownPanel : WebpagePanel
             }
             catch (DecoderFallbackException)
             {
-                // Fall back to the detected encoding below.
+                // Fall back to the detected or system default encoding below.
             }
         }
 
