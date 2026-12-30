@@ -297,7 +297,7 @@ bool HelperMethods::IsUWP()
         return false;
 
     // Sparse shell identity stays a normal desktop app. Only the Store package is UWP.
-    return _wcsnicmp(name, L"21090PaddyXu.QuickLook_", 24) == 0;
+    return _wcsnicmp(name, L"21090PaddyXu.QuickLook_", 23) == 0;
 }
 
 HWND HelperMethods::GetFocusedControl()
