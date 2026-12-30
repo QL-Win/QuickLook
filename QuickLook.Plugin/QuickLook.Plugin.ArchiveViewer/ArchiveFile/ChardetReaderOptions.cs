@@ -39,8 +39,23 @@ internal class ChardetReaderOptions : ReaderOptions
 
         Array.Copy(bytes, index, buffer, 0, count);
 
-        var encoding = CharsetDetector.DetectFromBytes(buffer).Detected?.Encoding ?? Encoding.Default;
+        var detected = CharsetDetector.DetectFromBytes(buffer).Detected;
 
-        return encoding.GetString(buffer);
+        // A file name is often too short for a reliable guess. Old archives use the ANSI code page of
+        // the system that created them, so prefer the one of this system over an unsure result
+        if (detected == null || (detected.Confidence < 0.7f && detected.Encoding?.CodePage != Encoding.UTF8.CodePage))
+        {
+            try
+            {
+                return Encoding.GetEncoding(Encoding.Default.CodePage,
+                    EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback).GetString(buffer);
+            }
+            catch (DecoderFallbackException)
+            {
+                // Not in the ANSI code page
+            }
+        }
+
+        return (detected?.Encoding ?? Encoding.Default).GetString(buffer);
     }
 }
