@@ -31,7 +31,6 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -73,6 +72,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         _context = context;
 
         mediaElement.MediaUriPlayer.LAVFilterDirectory = LAVFiltersPaths.Current;
+        mediaElement.MediaUriPlayer.VideoDitherMatrix = VideoDither.Ranks;
 
         //ShowViedoControlContainer(null, null);
         viewerPanel.PreviewMouseMove += ShowViedoControlContainer;
@@ -204,6 +204,9 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     public void Dispose()
     {
         DetachKeyboardHandler();
+        if (mediaElement == null)
+            return;
+
         // old plugin use an int-typed "Volume" config key ranged from 0 to 100. Let's use a new one here.
         SettingHelper.Set("VolumeDouble", LinearVolume, "QuickLook.Plugin.VideoViewer");
         SettingHelper.Set("ShouldLoop", ShouldLoop, "QuickLook.Plugin.VideoViewer");
@@ -211,13 +214,10 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
 
         try
         {
-            mediaElement?.Close();
-
-            Task.Run(() =>
-            {
-                mediaElement?.MediaUriPlayer.Dispose();
-                mediaElement = null;
-            });
+            // Close already disposes the graph and allocator on the player thread.
+            mediaElement.MediaUriPlayer.PlayerStateChanged -= PlayerStateChanged;
+            mediaElement.Close();
+            mediaElement = null;
         }
         catch (Exception e)
         {
@@ -582,12 +582,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
                 return;
             }
 
-            // Dispatch to the player's own MTA thread.
-            // ApplyHardwareAcceleration will call OpenSource() there, which
-            // rebuilds the full graph (incl. EVR/VMR9 allocator) so that
-            // NewAllocatorSurface fires and the WPF back buffer is refreshed.
-            // Position + play state are restored inside ApplyHardwareAcceleration
-            // via a MediaOpened callback.
+            // Rebuild the graph and restore playback on the player's MTA thread.
             player.Dispatcher.BeginInvoke(() =>
                 player.ApplyHardwareAcceleration(enable));
         }
