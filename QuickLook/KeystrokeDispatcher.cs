@@ -45,6 +45,9 @@ internal class KeystrokeDispatcher : IDisposable
     private const long HOLD_TO_PREVIEW_DURATION = TimeSpan.TicksPerMillisecond * 750;
     private const long VALID_KEY_PRESS_DELAY = TimeSpan.TicksPerSecond * 1;
 
+    // Must stay below the default LowLevelHooksTimeout (300ms), or Windows may drop the hook.
+    private const int SELECTION_CHECK_TIMEOUT = 150;
+
     protected KeystrokeDispatcher()
     {
         InstallKeyHook(KeyDownEventHandler, KeyUpEventHandler);
@@ -128,6 +131,16 @@ internal class KeystrokeDispatcher : IDisposable
             _isPreviewRequest = NativeMethods.QuickLook.GetFocusedWindowType() !=
                                 NativeMethods.QuickLook.FocusedWindowType.Invalid;
             _isPreviewRequest |= WindowHelper.IsForegroundWindowBelongToSelf();
+
+            // Explorer has not seen this Space yet, so nothing is selected unless the user selected it.
+            // Ignore the whole press, including its auto-repeats and release, because Explorer
+            // selects the focused item as soon as it receives the key.
+            if (e.KeyCode == Keys.Space && _isPreviewRequest && IsSpaceWithoutSelection())
+            {
+                _isPreviewRequest = false;
+                _spaceIsDown = true;
+                return;
+            }
         } // else (when isKeyDown is false), _isPreviewRequest retain its current state
 
         // call InvokeRoutine only when user pressed a key in a valid window, or
@@ -151,6 +164,21 @@ internal class KeystrokeDispatcher : IDisposable
             _isPreviewRequest = false;
             _spaceIsDown = e.KeyCode != Keys.Space && _spaceIsDown;
         }
+    }
+
+    private static bool IsSpaceWithoutSelection()
+    {
+        if (!SettingHelper.Get("RequireSelection", false, "QuickLook"))
+            return false;
+
+        // Space must still close a visible preview
+        if (ViewWindowManager.GetInstance().IsPreviewVisible)
+            return false;
+
+        return NativeMethods.QuickLook.GetFocusedWindowType() is
+                   NativeMethods.QuickLook.FocusedWindowType.Desktop or
+                   NativeMethods.QuickLook.FocusedWindowType.Explorer &&
+               NativeMethods.QuickLook.IsSelectionEmpty(SELECTION_CHECK_TIMEOUT);
     }
 
     private void InvokeRoutine(Keys key, bool isKeyDown)
