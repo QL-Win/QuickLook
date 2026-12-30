@@ -54,14 +54,16 @@ internal class GifProvider : AnimationProvider
 
     public GifProvider(Uri path, MetaProvider meta, ContextObject contextObject) : base(path, meta, contextObject)
     {
-        if (!ImageAnimator.CanAnimate(Image.FromFile(path.LocalPath)))
+        _stream = new FileStream(path.LocalPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        _bitmap = new Bitmap(_stream);
+
+        if (!ImageAnimator.CanAnimate(_bitmap))
         {
+            Dispose();
+
             _nativeProvider = new NativeProvider(path, meta, contextObject);
             return;
         }
-
-        _stream = new FileStream(path.LocalPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        _bitmap = new Bitmap(_stream);
 
         _bitmap.SetResolution(DisplayDeviceHelper.DefaultDpi * DisplayDeviceHelper.GetCurrentScaleFactor().Horizontal,
             DisplayDeviceHelper.DefaultDpi * DisplayDeviceHelper.GetCurrentScaleFactor().Vertical);
