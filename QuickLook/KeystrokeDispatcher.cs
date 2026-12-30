@@ -22,6 +22,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Windows.Forms;
+using FocusedWindowType = QuickLook.NativeMethods.QuickLook.FocusedWindowType;
 using Keyboard = System.Windows.Input.Keyboard;
 using PasswordBox = System.Windows.Controls.PasswordBox;
 using TextBoxBase = System.Windows.Controls.Primitives.TextBoxBase;
@@ -35,6 +36,7 @@ internal class KeystrokeDispatcher : IDisposable
     private static HashSet<Keys> _validKeys;
 
     private GlobalKeyboardHook _hook;
+    private readonly bool _requireSelection = SettingHelper.Get("RequireSelection", false);
     private nint _winEventHook;
     private User32.WinEventProc _winEventProc; // keep reference to prevent GC
     private bool _isPreviewRequest;
@@ -125,9 +127,20 @@ internal class KeystrokeDispatcher : IDisposable
         // check if the valid key is a preview request
         if (isKeyDown)
         {
-            _isPreviewRequest = NativeMethods.QuickLook.GetFocusedWindowType() !=
-                                NativeMethods.QuickLook.FocusedWindowType.Invalid;
+            var focus = NativeMethods.QuickLook.GetFocusedWindowType();
+            _isPreviewRequest = focus != FocusedWindowType.Invalid;
             _isPreviewRequest |= WindowHelper.IsForegroundWindowBelongToSelf();
+
+            // Explorer selects the focused item as soon as it receives Space.
+            if (_requireSelection && e.KeyCode == Keys.Space &&
+                focus is FocusedWindowType.Explorer or FocusedWindowType.Desktop &&
+                !ViewWindowManager.GetInstance().IsPreviewVisible &&
+                NativeMethods.QuickLook.IsSelectionEmpty(focus, User32.GetForegroundWindow()))
+            {
+                _isPreviewRequest = false;
+                _hook.IgnoreSpaceUntilUp();
+                return;
+            }
         } // else (when isKeyDown is false), _isPreviewRequest retain its current state
 
         // call InvokeRoutine only when user pressed a key in a valid window, or

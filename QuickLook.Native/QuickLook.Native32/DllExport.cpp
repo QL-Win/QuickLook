@@ -40,6 +40,11 @@ EXPORT Shell32::FocusedWindowType GetFocusedWindowType()
     return Shell32::GetFocusedWindowType();
 }
 
+EXPORT int GetSelectionCount(Shell32::FocusedWindowType type, HWND hwnd)
+{
+    return Shell32::GetSelectionCount(type, hwnd);
+}
+
 EXPORT void GetCurrentSelection(PWCHAR buffer)
 {
     Shell32::GetCurrentSelection(buffer);

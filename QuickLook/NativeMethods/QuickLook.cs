@@ -164,6 +164,7 @@ internal readonly struct VirtualItemInfo
 internal static class QuickLook
 {
     private const int MaxPath = 32767;
+    private static Thread _selectionProbe;
 
     [DllImport("QuickLook.Native32.dll", EntryPoint = "Init",
         CallingConvention = CallingConvention.Cdecl)]
@@ -201,6 +202,15 @@ internal static class QuickLook
         CallingConvention = CallingConvention.Cdecl)]
     private static extern void GetCurrentSelectionNative_arm64([MarshalAs(UnmanagedType.LPWStr)] StringBuilder sb);
 
+    [DllImport("QuickLook.Native32.dll", EntryPoint = "GetSelectionCount", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int GetSelectionCount_32(FocusedWindowType type, nint hwnd);
+
+    [DllImport("QuickLook.Native64.dll", EntryPoint = "GetSelectionCount", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int GetSelectionCount_64(FocusedWindowType type, nint hwnd);
+
+    [DllImport("QuickLook.NativeArm64.dll", EntryPoint = "GetSelectionCount", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int GetSelectionCount_arm64(FocusedWindowType type, nint hwnd);
+
     internal static void Init()
     {
         try
@@ -234,6 +244,33 @@ internal static class QuickLook
             Debug.WriteLine(e);
             return FocusedWindowType.Invalid;
         }
+    }
+
+    // Only called on the hook thread. A slow Shell must not queue more probes or
+    // use a late result for a different key press.
+    internal static bool IsSelectionEmpty(FocusedWindowType type, nint hwnd)
+    {
+        const int timeoutMs = 50;
+        if (_selectionProbe?.IsAlive == true)
+            return false;
+
+        var count = -1;
+        var probe = new Thread(() =>
+        {
+            try
+            {
+                count = App.IsArm64 ? GetSelectionCount_arm64(type, hwnd) :
+                    App.Is64Bit ? GetSelectionCount_64(type, hwnd) : GetSelectionCount_32(type, hwnd);
+            }
+            catch (Exception e)
+            {
+                Debug.WriteLine(e);
+            }
+        }) { IsBackground = true };
+        probe.SetApartmentState(ApartmentState.STA);
+        _selectionProbe = probe;
+        probe.Start();
+        return probe.Join(timeoutMs) && count == 0;
     }
 
     internal static string GetCurrentSelection()
