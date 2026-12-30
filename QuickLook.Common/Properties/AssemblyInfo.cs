@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("")]
 [assembly: AssemblyProduct("QuickLook.Common")]
-[assembly: AssemblyCopyright("Copyright © 2017-2026 QL-Win Contributors")]
+[assembly: AssemblyCopyright("Copyright © 2017-2027 QL-Win Contributors")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 

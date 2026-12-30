@@ -1,4 +1,4 @@
-// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2027 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -23,7 +23,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("pooi.moe")]
 [assembly: AssemblyProduct("QuickLook.Plugin.TorrentViewer")]
-[assembly: AssemblyCopyright("Copyright © 2017-2026 QL-Win Contributors")]
+[assembly: AssemblyCopyright("Copyright © 2017-2027 QL-Win Contributors")]
 [assembly: AssemblyTrademark("")]
 [assembly: ComVisible(false)]
 [assembly: Guid("e4a91c27-6b58-4d3f-9a70-1c8e5f2b6d04")]
