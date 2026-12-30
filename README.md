@@ -249,7 +249,7 @@ Extensible with [60+ community plugins](https://github.com/QL-Win/QuickLook/wiki
 
 <div align="center">
 
-### 🎯 **Works Everywhere**
+### 🎯 **Where QuickLook Works**
 
 <table>
 <tr>
@@ -273,11 +273,11 @@ System-wide support
 </td>
 <td align="center" width="25%">
 
-**3rd Party Managers**
+**Third-Party Apps**
 
 <img src="https://em-content.zobj.net/source/microsoft-teams/337/toolbox_1f9f0.png" width="50">
 
-Total Commander, xplorer²
+[Supported Apps (Wiki)](https://github.com/QL-Win/QuickLook/wiki/Supported-Apps)
 
 </td>
 <td align="center" width="25%">
