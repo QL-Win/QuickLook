@@ -31,6 +31,9 @@ internal static class PdfPageExtension
 
     public static BitmapSource RenderThumbnail(this PdfDocumentWrapper doc, int page)
     {
+        if (doc?.PdfDocument == null || page < 0 || page >= doc.PdfDocument.PageCount)
+            return null;
+
         lock (LockObj)
         {
             if (_renderCount++ == 50)
@@ -40,7 +43,13 @@ internal static class PdfPageExtension
             }
         }
 
+        if (doc.PdfDocument == null)
+            return null;
+
         var size = doc.PdfDocument.PageSizes[page];
+        if (size.Width <= 0 || size.Height <= 0)
+            return null;
+
         var factorX = 60d / size.Width;
         var factorY = 120d / size.Height;
 
@@ -49,6 +58,9 @@ internal static class PdfPageExtension
 
     public static BitmapSource Render(this PdfDocumentWrapper doc, int page, double factor, bool fixDpi = true)
     {
+        if (doc?.PdfDocument == null || factor <= 0 || double.IsNaN(factor) || double.IsInfinity(factor))
+            return null;
+
         var scale = DisplayDeviceHelper.GetCurrentScaleFactor();
         var dpiX = fixDpi ? scale.Horizontal * DisplayDeviceHelper.DefaultDpi : 96;
         var dpiY = fixDpi ? scale.Vertical * DisplayDeviceHelper.DefaultDpi : 96;
@@ -57,9 +69,15 @@ internal static class PdfPageExtension
 
         lock (LockObj)
         {
+            if (doc.PdfDocument == null || page < 0 || page >= doc.PdfDocument.PageCount)
+                return null;
+
             var size = doc.PdfDocument.PageSizes[page];
             var realWidth = (int)Math.Round(size.Width * scale.Horizontal * factor);
             var realHeight = (int)Math.Round(size.Height * scale.Vertical * factor);
+
+            if (realWidth <= 0 || realHeight <= 0)
+                return null;
 
             bitmap = doc.PdfDocument.Render(page, realWidth, realHeight, dpiX, dpiY, PdfRotation.Rotate0,
                 PdfRenderFlags.LimitImageCacheSize | PdfRenderFlags.LcdText | PdfRenderFlags.Annotations |
