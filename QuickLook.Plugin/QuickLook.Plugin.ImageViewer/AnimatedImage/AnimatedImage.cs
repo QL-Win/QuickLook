@@ -136,7 +136,10 @@ public class AnimatedImage : Image, IDisposable
                 instance.ImageLoaded?.Invoke(instance, EventArgs.Empty);
             }
 
-            instance.BeginAnimation(AnimationFrameIndexProperty, instance._animation?.Animator);
+            // Static native images already have a screen-sized, high-quality decode in Source.
+            // Starting their single-frame animator would decode the full-resolution original again.
+            if (_.Result == null || instance._animation?.DecodeFullResolutionFrame != false)
+                instance.BeginAnimation(AnimationFrameIndexProperty, instance._animation?.Animator);
         }));
         task.Start();
     }

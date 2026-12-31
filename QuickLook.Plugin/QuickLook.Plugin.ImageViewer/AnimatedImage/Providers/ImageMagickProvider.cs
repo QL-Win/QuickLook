@@ -40,6 +40,22 @@ internal class ImageMagickProvider : AnimationProvider
             KeyTime.FromTimeSpan(TimeSpan.Zero)));
     }
 
+    internal static BitmapSource DecodeJpegThumbnail(string path, Size targetSize)
+    {
+        var defines = new JpegReadDefines
+        {
+            Size = new MagickGeometry(
+                (uint)Math.Max(1, (int)Math.Ceiling(targetSize.Width)),
+                (uint)Math.Max(1, (int)Math.Ceiling(targetSize.Height)))
+        };
+        using var image = new MagickImage(path, new MagickReadSettings(defines));
+        image.AutoOrient();
+        var result = image.ToBitmapSourceWithDensity(useDensity: false);
+        ImageHelper.DpiHack(result);
+        result.Freeze();
+        return result;
+    }
+
     public override Task<BitmapSource> GetThumbnail(Size renderSize)
     {
         var fullSize = Meta.GetSize();
