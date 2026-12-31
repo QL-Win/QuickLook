@@ -33,8 +33,40 @@ public class ArchiveFileEntry : IComparable<ArchiveFileEntry>
         IsFolder = isFolder;
 
         _parent = parent;
-        _parent?.Children.Add(this, false);
+
+        if (_parent == null)
+            return;
+
+        // Archives can contain duplicate paths, or names that compare equal in the current culture.
+        // SortedList would throw on such a duplicate, so give the later sibling a unique display name
+        // instead of failing the whole preview.
+        var baseName = name ?? string.Empty;
+        var suffix = 2;
+        Name = baseName;
+
+        while (_parent.Children.ContainsKey(this))
+            Name = AppendSuffix(baseName, suffix++);
+
+        _parent.Children.Add(this, false);
     }
+
+    private static string AppendSuffix(string name, int suffix)
+    {
+        // Keep the extension last: the Type column and the icon lookup derive the file type from it.
+        var extension = Extensions.GetFileExtension(name);
+
+        if (extension.Length == 0)
+            return $"{name} ({suffix})";
+
+        var stemLength = name.Length - extension.Length - 1;
+        return $"{name.Substring(0, stemLength)} ({suffix}).{extension}";
+    }
+
+    /// <summary>
+    ///     Expansion state of the tree node. Bound to <c>TreeViewItem.IsExpanded</c> so the state survives
+    ///     container virtualization / recycling.
+    /// </summary>
+    public bool IsExpanded { get; set; }
 
     public SortedList<ArchiveFileEntry, bool> Children { get; set; } = [];
 

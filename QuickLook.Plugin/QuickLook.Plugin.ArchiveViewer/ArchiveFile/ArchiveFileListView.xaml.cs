@@ -15,8 +15,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-using QuickLook.Plugin.ArchiveViewer.ArchiveFile;
 using System;
+using System.Collections;
 using System.Windows.Controls;
 
 namespace QuickLook.Plugin.ArchiveViewer.ArchiveFile;
@@ -26,6 +26,10 @@ public partial class ArchiveFileListView : UserControl, IDisposable
     public ArchiveFileListView()
     {
         InitializeComponent();
+
+        typeHeader.Text = ArchiveTranslation.Get("Archive_Type", "Type");
+        sizeHeader.Text = ArchiveTranslation.Get("Archive_OriginalSize", "Original size");
+        dateHeader.Text = ArchiveTranslation.Get("Archive_ModifiedDate", "Modified date");
     }
 
     public void Dispose()
@@ -39,21 +43,26 @@ public partial class ArchiveFileListView : UserControl, IDisposable
     {
         treeGrid.DataContext = context;
 
-        treeView.LayoutUpdated += (sender, e) =>
+        // Archives usually have a single top-level folder. Expand it on the model so the state is kept
+        // when the virtualized container is recreated while scrolling.
+        if (context is not IEnumerable items)
+            return;
+
+        ArchiveFileEntry only = null;
+        var count = 0;
+
+        foreach (var item in items)
         {
-            // return when empty
-            if (treeView.Items.Count == 0)
-                return;
+            if (item is not ArchiveFileEntry entry)
+                continue;
 
-            // return when there are more than one root nodes
-            if (treeView.Items.Count > 1)
-                return;
+            only = entry;
 
-            var root = (TreeViewItem)treeView.ItemContainerGenerator.ContainerFromItem(treeView.Items[0]);
-            if (root == null)
+            if (++count > 1)
                 return;
+        }
 
-            root.IsExpanded = true;
-        };
+        if (count == 1 && only != null)
+            only.IsExpanded = true;
     }
 }

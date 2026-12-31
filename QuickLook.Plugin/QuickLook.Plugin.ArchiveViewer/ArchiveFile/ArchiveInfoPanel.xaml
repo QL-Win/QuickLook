@@ -27,7 +27,8 @@
                        Foreground="{DynamicResource WindowTextForeground}">
                     Loading archive ...
                 </Label>
-                <ProgressBar Width="150"
+                <ProgressBar x:Name="loadingBar"
+                             Width="150"
                              Height="13"
                              Value="{Binding ElementName=infoPanel, Path=LoadPercent, Mode=OneWay}" />
             </StackPanel>
@@ -37,37 +38,69 @@
                 <RowDefinition />
                 <RowDefinition Height="30" />
             </Grid.RowDefinitions>
-            <local:ArchiveFileListView x:Name="fileListView"
-                                       Grid.Row="0"
-                                       Focusable="False"
-                                       Foreground="{DynamicResource WindowTextForeground}" />
+            <Grid Grid.Row="0">
+                <local:ArchiveFileListView x:Name="fileListView"
+                                           Focusable="False"
+                                           Foreground="{DynamicResource WindowTextForeground}" />
+                <TextBlock x:Name="emptyText"
+                           Margin="24"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           FontSize="13"
+                           Foreground="{DynamicResource WindowTextForegroundAlternative}"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           Visibility="Collapsed" />
+            </Grid>
             <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="40*" />
                     <ColumnDefinition Width="30*" />
                     <ColumnDefinition Width="30*" />
                 </Grid.ColumnDefinitions>
-                <Label x:Name="archiveCount"
-                       Grid.Column="0"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       Foreground="{DynamicResource WindowTextForegroundAlternative}">
-                    0 folders and 0 files, solid, password-protected
-                </Label>
-                <Label x:Name="archiveSizeC"
-                       Grid.Column="1"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       Foreground="{DynamicResource WindowTextForegroundAlternative}">
-                    Compressed size 0 bytes
-                </Label>
-                <Label x:Name="archiveSizeU"
-                       Grid.Column="2"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       Foreground="{DynamicResource WindowTextForegroundAlternative}">
-                    Uncompressed size 0 bytes
-                </Label>
+                <TextBlock x:Name="archiveCount"
+                           Grid.Column="0"
+                           Padding="6,0"
+                           HorizontalAlignment="Stretch"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource WindowTextForegroundAlternative}"
+                           TextAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                <TextBlock x:Name="archiveSizeC"
+                           Grid.Column="1"
+                           Padding="6,0"
+                           HorizontalAlignment="Stretch"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource WindowTextForegroundAlternative}"
+                           TextAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                <!--  Total size of the uncompressed contents, pinned to the bottom-right corner  -->
+                <Border Grid.Column="2"
+                        Margin="0,0,10,0"
+                        Padding="10,3"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource MainWindowBackgroundNoTransparent}"
+                        BorderBrush="{DynamicResource WindowTextForegroundAlternative}"
+                        BorderThickness="1"
+                        CornerRadius="10">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="totalSizeLabel"
+                                   VerticalAlignment="Center"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource WindowTextForegroundAlternative}"
+                                   Text="Total" />
+                        <TextBlock x:Name="totalSizeValue"
+                                   Margin="6,0,0,0"
+                                   VerticalAlignment="Center"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource WindowTextForeground}"
+                                   Text="0 B" />
+                    </StackPanel>
+                </Border>
             </Grid>
         </Grid>
     </Grid>
