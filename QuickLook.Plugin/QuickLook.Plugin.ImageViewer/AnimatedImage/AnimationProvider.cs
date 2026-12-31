@@ -34,6 +34,12 @@ internal abstract class AnimationProvider(Uri path, MetaProvider meta, ContextOb
 
     public Int32AnimationUsingKeyFrames Animator { get; protected set; }
 
+    /// <summary>
+    /// Whether frame zero should be decoded again immediately after the bounded thumbnail.
+    /// Static native decoders already produce a screen-sized high-quality bitmap as their thumbnail.
+    /// </summary>
+    public virtual bool DecodeFullResolutionFrame => true;
+
     public abstract void Dispose();
 
     public abstract Task<BitmapSource> GetThumbnail(Size renderSize);

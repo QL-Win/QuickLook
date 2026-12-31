@@ -19,6 +19,7 @@ using QuickLook.Common.Helpers;
 using QuickLook.Common.Plugin;
 using QuickLook.Plugin.ImageViewer.Helpers;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -31,6 +32,15 @@ namespace QuickLook.Plugin.ImageViewer.AnimatedImage.Providers;
 
 internal class NativeProvider : AnimationProvider
 {
+    private const long ProgressiveJpegMinimumPixels = 8_000_000;
+    private const long ThumbnailCacheBudgetBytes = 48L * 1024 * 1024;
+    private static readonly object ThumbnailCacheLock = new();
+    private static readonly Dictionary<string, BitmapSource> ThumbnailCache = new();
+    private static readonly Queue<string> ThumbnailCacheOrder = new();
+    private static long ThumbnailCacheBytes;
+
+    public override bool DecodeFullResolutionFrame => false;
+
     public NativeProvider(Uri path, MetaProvider meta, ContextObject contextObject) : base(path, meta, contextObject)
     {
         Animator = new Int32AnimationUsingKeyFrames();
@@ -52,6 +62,9 @@ internal class NativeProvider : AnimationProvider
         {
             try
             {
+                if (TryGetProgressiveJpegThumbnail(renderSize, orientation, out var fastThumbnail))
+                    return fastThumbnail;
+
                 var img = new BitmapImage();
                 img.BeginInit();
                 img.UriSource = Path;
@@ -62,13 +75,9 @@ internal class NativeProvider : AnimationProvider
                 img.DecodePixelHeight = rotate ? decodeWidth : decodeHeight;
                 img.EndInit();
 
-                var scaled = rotate
-                    ? new TransformedBitmap(img,
-                        new ScaleTransform(fullSize.Height / img.PixelWidth, fullSize.Width / img.PixelHeight))
-                    : new TransformedBitmap(img,
-                        new ScaleTransform(fullSize.Width / img.PixelWidth, fullSize.Height / img.PixelHeight));
-
-                var rotated = ApplyTransformFromExif(scaled, orientation);
+                // Keep the bounded decode. Scaling it back to the original pixel dimensions here
+                // forces WIC/WPF to materialize a full-size bitmap and defeats DecodePixelWidth.
+                var rotated = ApplyTransformFromExif(img, orientation);
 
                 ImageHelper.DpiHack(rotated);
                 rotated.Freeze();
@@ -100,6 +109,127 @@ internal class NativeProvider : AnimationProvider
                 return null;
             }
         });
+    }
+
+    private bool TryGetProgressiveJpegThumbnail(
+        Size renderSize,
+        Orientation orientation,
+        out BitmapSource bitmap)
+    {
+        bitmap = null;
+        var extension = System.IO.Path.GetExtension(Path.LocalPath);
+        if (!extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
+            && !extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase)
+            && !extension.Equals(".jfif", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var fullSize = Meta.GetSize();
+        if ((long)fullSize.Width * (long)fullSize.Height < ProgressiveJpegMinimumPixels
+            || !IsProgressiveJpeg(Path.LocalPath))
+        {
+            return false;
+        }
+
+        var file = new FileInfo(Path.LocalPath);
+        var key = $"{file.FullName}|{file.Length}|{file.LastWriteTimeUtc.Ticks}|" +
+                  $"{(int)renderSize.Width}x{(int)renderSize.Height}";
+        lock (ThumbnailCacheLock)
+        {
+            if (ThumbnailCache.TryGetValue(key, out bitmap))
+                return true;
+        }
+
+        try
+        {
+            var target = ShouldRotate(orientation)
+                ? new Size(renderSize.Height, renderSize.Width)
+                : renderSize;
+            bitmap = ImageMagickProvider.DecodeJpegThumbnail(Path.LocalPath, target);
+            if (bitmap == null)
+                return false;
+
+            var size = (long)bitmap.PixelWidth * bitmap.PixelHeight * 4L;
+            lock (ThumbnailCacheLock)
+            {
+                if (!ThumbnailCache.ContainsKey(key))
+                {
+                    while (ThumbnailCache.Count > 0
+                           && ThumbnailCacheBytes + size > ThumbnailCacheBudgetBytes)
+                    {
+                        var oldest = ThumbnailCacheOrder.Dequeue();
+                        if (ThumbnailCache.TryGetValue(oldest, out var removed))
+                        {
+                            ThumbnailCache.Remove(oldest);
+                            ThumbnailCacheBytes -= (long)removed.PixelWidth * removed.PixelHeight * 4L;
+                        }
+                    }
+                    if (size <= ThumbnailCacheBudgetBytes)
+                    {
+                        ThumbnailCache[key] = bitmap;
+                        ThumbnailCacheOrder.Enqueue(key);
+                        ThumbnailCacheBytes += size;
+                    }
+                }
+            }
+            return true;
+        }
+        catch
+        {
+            bitmap = null;
+            return false;
+        }
+    }
+
+    private static bool IsProgressiveJpeg(string path)
+    {
+        try
+        {
+            var header = new byte[64 * 1024];
+            int length;
+            using (var stream = new FileStream(
+                       path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                length = stream.Read(header, 0, header.Length);
+            }
+            if (length < 4 || header[0] != 0xFF || header[1] != 0xD8)
+                return false;
+
+            var position = 2;
+            while (position + 3 < length)
+            {
+                if (header[position] != 0xFF)
+                {
+                    position++;
+                    continue;
+                }
+                while (position < length && header[position] == 0xFF)
+                    position++;
+                if (position >= length)
+                    return false;
+
+                var marker = header[position++];
+                if (marker is 0xD9 or 0xDA)
+                    return false;
+                if (marker == 0x01 || marker is >= 0xD0 and <= 0xD7 || marker == 0xD8)
+                    continue;
+                if (position + 1 >= length)
+                    return false;
+
+                var segmentLength = (header[position] << 8) | header[position + 1];
+                if (segmentLength < 2)
+                    return false;
+                if (marker is 0xC2 or 0xC6 or 0xCA or 0xCE)
+                    return true;
+                position += segmentLength;
+            }
+        }
+        catch
+        {
+            // A malformed header falls back to the normal WIC decoder and error handling.
+        }
+        return false;
     }
 
     public override Task<BitmapSource> GetRenderedFrame(int index)
