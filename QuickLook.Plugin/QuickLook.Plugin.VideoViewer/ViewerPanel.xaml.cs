@@ -61,7 +61,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     private bool _useHardwareAcceleration;
     private readonly string _translationFile;
 
-    public ViewerPanel(ContextObject context)
+    public ViewerPanel(ContextObject context, bool hasVideo = false)
     {
         InitializeComponent();
         LoadAndInsertGlassLayer();
@@ -70,6 +70,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         Resources.MergedDictionaries[0].MergedDictionaries.Clear();
 
         _context = context;
+        HasVideo = hasVideo;
 
         mediaElement.MediaUriPlayer.LAVFilterDirectory = LAVFiltersPaths.Current;
         mediaElement.MediaUriPlayer.VideoDitherMatrix = VideoDither.Ranks;
@@ -141,6 +142,26 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
             ChangeVolume(e.Delta / 120d * 0.04d);
             e.Handled = true;
         };
+    }
+
+    /// <summary>
+    /// Loads WPFMediaKit control templates and JIT paths while QuickLook is idle.
+    /// This instance is discarded; every preview still creates a fresh DirectShow player so
+    /// seeking state cannot leak between files.
+    /// </summary>
+    public static void Prewarm()
+    {
+        try
+        {
+            using var panel = new ViewerPanel(new ContextObject());
+            panel.Measure(new Size(800, 450));
+            panel.Arrange(new Rect(0, 0, 800, 450));
+            panel.UpdateLayout();
+        }
+        catch
+        {
+            // Prewarming is opportunistic; normal construction remains the source of truth.
+        }
     }
 
     private partial void LoadAndInsertGlassLayer();
@@ -622,6 +643,10 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         LinearVolume = Math.Max(0d, Math.Min(1d, SettingHelper.Get("VolumeDouble", 1d, "QuickLook.Plugin.VideoViewer")));
 
         mediaElement.Play();
+
+        // The control is already constructed and visible. Do not keep the whole preview under
+        // QuickLook's busy overlay while DirectShow builds the graph and decodes the first frame.
+        _context.IsBusy = false;
     }
 
     [NotifyPropertyChangedInvocator]

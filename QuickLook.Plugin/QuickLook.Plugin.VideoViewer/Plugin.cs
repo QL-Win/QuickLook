@@ -23,6 +23,7 @@ using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace QuickLook.Plugin.VideoViewer;
 
@@ -33,6 +34,7 @@ public sealed partial class Plugin : IViewer
     private ViewerPanel _vp;
     private string _path;
     private ContextObject _context;
+    private bool _hasVideo;
 
     public int Priority => -3;
 
@@ -51,6 +53,12 @@ public sealed partial class Plugin : IViewer
 #if false
         QLVRegistry.Register();
 #endif
+        if (Application.Current?.Dispatcher is { } dispatcher)
+        {
+            dispatcher.BeginInvoke(
+                new Action(ViewerPanel.Prewarm),
+                DispatcherPriority.ApplicationIdle);
+        }
     }
 
     public bool CanHandle(string path)
@@ -94,6 +102,7 @@ public sealed partial class Plugin : IViewer
         string videoCodec = _mediaInfo.Get(StreamKind.Video, 0, "Format");
         if (!string.IsNullOrWhiteSpace(videoCodec)) // video
         {
+            _hasVideo = true;
             int.TryParse(_mediaInfo.Get(StreamKind.Video, 0, "Width"), out var width);
             int.TryParse(_mediaInfo.Get(StreamKind.Video, 0, "Height"), out var height);
             // Parse "90.000" as 90 in every culture, avoiding 90000 (de-DE) or 0 (ru-RU).
@@ -116,6 +125,7 @@ public sealed partial class Plugin : IViewer
         }
         else // audio
         {
+            _hasVideo = false;
             context.PreferredSize = new Size(500, 300);
 
             context.CanResize = false;
@@ -131,7 +141,7 @@ public sealed partial class Plugin : IViewer
     {
         _path = path;
         _context = context;
-        _vp = new ViewerPanel(context);
+        _vp = new ViewerPanel(context, _hasVideo);
 
         context.ViewerContent = _vp;
 
