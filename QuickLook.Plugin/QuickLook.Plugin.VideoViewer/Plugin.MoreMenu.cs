@@ -34,6 +34,9 @@ public sealed partial class Plugin : IMoreMenu
 
     private IEnumerable<IMenuItem> GetMenuItems()
     {
+        if (_yuv != null)
+            yield break;
+
         var translationFile = Path.Combine(
             Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? string.Empty,
             "Translations.config");

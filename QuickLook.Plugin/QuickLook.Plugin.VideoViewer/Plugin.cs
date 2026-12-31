@@ -31,6 +31,8 @@ public sealed partial class Plugin : IViewer
     private static readonly MediaInfoNative _mediaInfo;
 
     private ViewerPanel _vp;
+    private RawYuvProbe _yuv;
+    private RawYuvPanel _yuvPanel;
     private string _path;
     private ContextObject _context;
 
@@ -59,6 +61,9 @@ public sealed partial class Plugin : IViewer
         {
             try
             {
+                if (RawYuvFormat.IsRaw(path))
+                    return true;
+
                 _mediaInfo.Open(path);
                 string videoCodec = _mediaInfo.Get(StreamKind.Video, 0, "Format");
                 string audioCodec = _mediaInfo.Get(StreamKind.Audio, 0, "Format");
@@ -91,6 +96,17 @@ public sealed partial class Plugin : IViewer
     /// </summary>
     public void Prepare(string path, ContextObject context)
     {
+        if (RawYuvFormat.IsRaw(path))
+        {
+            _yuv = new RawYuvProbe(path);
+            var size = RawYuvFormat.ValidSize(_yuv.Width, _yuv.Height)
+                ? new Size(Math.Max(560, _yuv.Width), Math.Max(320, _yuv.Height + 44))
+                : new Size(1024, 620);
+            context.SetPreferredSizeFit(size, 0.8);
+            context.Theme = Themes.Dark;
+            return;
+        }
+
         string videoCodec = _mediaInfo.Get(StreamKind.Video, 0, "Format");
         if (!string.IsNullOrWhiteSpace(videoCodec)) // video
         {
@@ -131,6 +147,14 @@ public sealed partial class Plugin : IViewer
     {
         _path = path;
         _context = context;
+        if (_yuv != null)
+        {
+            context.Title = Path.GetFileName(path);
+            context.ViewerContent = _yuvPanel = new RawYuvPanel(path, context, _yuv);
+            _yuvPanel.LoadPreview();
+            return;
+        }
+
         _vp = new ViewerPanel(context);
 
         context.ViewerContent = _vp;
@@ -142,6 +166,9 @@ public sealed partial class Plugin : IViewer
 
     public void Cleanup()
     {
+        _yuvPanel?.Dispose();
+        _yuvPanel = null;
+        _yuv = null;
         _vp?.Dispose();
         _vp = null;
         _path = null;
