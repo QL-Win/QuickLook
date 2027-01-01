@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -186,7 +186,24 @@ internal class KeystrokeDispatcher : IDisposable
                 case Keys.Down:
                 case Keys.Left:
                 case Keys.Right:
-                    PipeServerManager.SendMessage(PipeMessages.Switch);
+                    // With the preview focused, Explorer is the one that has to
+                    // move the selection, so give it back the key.
+                    if (WindowHelper.IsForegroundWindowBelongToSelf())
+                    {
+                        var sendKey = key switch
+                        {
+                            Keys.Up => "{UP}",
+                            Keys.Down => "{DOWN}",
+                            Keys.Left => "{LEFT}",
+                            Keys.Right => "{RIGHT}",
+                            _ => string.Empty
+                        };
+                        PipeServerManager.SendMessage(PipeMessages.Refocus, sendKey);
+                    }
+                    else
+                    {
+                        PipeServerManager.SendMessage(PipeMessages.Switch);
+                    }
                     break;
 
                 case Keys.Escape:

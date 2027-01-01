@@ -80,6 +80,7 @@ public class ViewWindowManager : IDisposable
     private PendingPreparation _pendingPreparation;
     private ViewerWindow _viewerWindow;
     private bool _isReplacingFailedWindow;
+    private nint _lastExplorerHwnd; // Explorer window focused before the preview opened
 
     internal ViewWindowManager()
     {
@@ -165,6 +166,25 @@ public class ViewWindowManager : IDisposable
     private void StopFocusMonitor()
     {
         FocusMonitor.GetInstance().Stop();
+    }
+
+    public void RefocusAndSendKey(string sendKey)
+    {
+        if (!_viewerWindow.IsVisible || _lastExplorerHwnd == 0)
+            return;
+
+        // The pipe message is writable by any process in the session: accept only
+        // the four arrow tokens instead of arbitrary SendKeys syntax.
+        if (sendKey != "{UP}" && sendKey != "{DOWN}" && sendKey != "{LEFT}" && sendKey != "{RIGHT}")
+            return;
+
+        // Return focus to Explorer, keep tracking file changes, forward the key.
+        if (!NativeMethods.User32.SetForegroundWindow(_lastExplorerHwnd))
+            return;
+
+        RunFocusMonitor();
+
+        System.Windows.Forms.SendKeys.SendWait(sendKey);
     }
 
     internal void ForgetCurrentWindow()
@@ -326,6 +346,9 @@ public class ViewWindowManager : IDisposable
         _invokedPath = invokedPath;
         _previewPath = previewPath;
 
+        // Remember which Explorer window had focus, for arrow-key navigation.
+        _lastExplorerHwnd = NativeMethods.User32.GetForegroundWindow();
+
         RunFocusMonitor();
 
         var matchedPlugin = useDefaultPlugin
@@ -348,6 +371,9 @@ public class ViewWindowManager : IDisposable
 
         _invokedPath = shellPath;
         _previewPath = shellPath;
+
+        // Remember which Explorer window had focus, for arrow-key navigation.
+        _lastExplorerHwnd = NativeMethods.User32.GetForegroundWindow();
 
         RunFocusMonitor();
         BeginShowNewWindow(shellPath, preparing);

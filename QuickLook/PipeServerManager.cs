@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -33,6 +33,7 @@ public static class PipeMessages
     public const string Switch = "QuickLook.App.PipeMessages.Switch";
     public const string Invoke = "QuickLook.App.PipeMessages.Invoke";
     public const string Toggle = "QuickLook.App.PipeMessages.Toggle";
+    public const string Refocus = "QuickLook.App.PipeMessages.Refocus";
     public const string Forget = "QuickLook.App.PipeMessages.Forget";
     public const string Close = "QuickLook.App.PipeMessages.Close";
     public const string Quit = "QuickLook.App.PipeMessages.Quit";
@@ -178,6 +179,12 @@ public class PipeServerManager : IDisposable
             case PipeMessages.Close:
                 Application.Current.Dispatcher.BeginInvoke(
                     new Action(() => ViewWindowManager.GetInstance().ClosePreview()),
+                    DispatcherPriority.Normal);
+                return false;
+
+            case PipeMessages.Refocus:
+                Application.Current.Dispatcher.BeginInvoke(
+                    new Action(() => ViewWindowManager.GetInstance().RefocusAndSendKey(path)),
                     DispatcherPriority.Normal);
                 return false;
 
