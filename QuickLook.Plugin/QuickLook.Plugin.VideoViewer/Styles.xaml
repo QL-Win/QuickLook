@@ -15,26 +15,26 @@
         <Grid HorizontalAlignment="Center"
               VerticalAlignment="Center"
               UseLayoutRounding="True">
-            <Path x:Name="grip"
-                  Margin="-1,-1"
-                  VerticalAlignment="Center"
-                  Data="M 0,0 A 180,180 180 1 1 1,1 Z"
-                  Fill="Transparent"
-                  Stretch="Fill"
-                  Stroke="{DynamicResource WindowTextForeground}"
-                  StrokeThickness="1"
-                  UseLayoutRounding="True" />
+            <Rectangle x:Name="grip"
+                       Width="4"
+                       Height="14"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Fill="{DynamicResource WindowTextForeground}"
+                       RadiusX="2"
+                       RadiusY="2"
+                       UseLayoutRounding="True" />
         </Grid>
         <ControlTemplate.Triggers>
             <Trigger Property="IsDragging" Value="true">
                 <Setter TargetName="grip" Property="Fill" Value="{DynamicResource WindowTextForeground}" />
-                <Setter TargetName="grip" Property="Stroke" Value="{DynamicResource WindowTextForeground}" />
+                <Setter TargetName="grip" Property="Opacity" Value="1" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="false">
                 <Setter TargetName="grip" Property="Visibility" Value="Hidden" />
             </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="true">
-                <Setter TargetName="grip" Property="Fill" Value="{DynamicResource WindowTextForeground}" />
+            <Trigger Property="IsMouseOver" Value="true">
+                <Setter TargetName="grip" Property="Opacity" Value="1" />
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -46,30 +46,29 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="{TemplateBinding MinHeight}" />
                 </Grid.RowDefinitions>
-                <DockPanel LastChildFill="True">
+                <!-- Apple-style progress track -->
+                <DockPanel LastChildFill="True" VerticalAlignment="Center">
+                    <!-- Played portion (white/bright) -->
                     <Border x:Name="PART_SelectionRange"
-                            Height="1"
-                            ClipToBounds="True"
-                            Visibility="Visible">
-                        <Rectangle Margin="10,0,-10,0"
-                                   Fill="{DynamicResource WindowTextForeground}"
-                                   RadiusX="1"
-                                   RadiusY="1" />
-                    </Border>
-                    <Border Height="1"
-                            ClipToBounds="True"
-                            Visibility="Visible">
-                        <Rectangle Margin="10,0,10,0"
-                                   Fill="{DynamicResource WindowTextForegroundAlternative}"
-                                   RadiusX="1"
-                                   RadiusY="1" />
-                    </Border>
+                            Height="3"
+                            CornerRadius="1.5"
+                            Background="{DynamicResource WindowTextForeground}"
+                            Opacity="0.9"
+                            ClipToBounds="False" />
+                    <!-- Unplayed portion (gray/dim) -->
+                    <Border Height="3"
+                            CornerRadius="1.5"
+                            Background="{DynamicResource WindowTextForegroundAlternative}"
+                            Opacity="0.4"
+                            ClipToBounds="False" />
                 </DockPanel>
-                <Track x:Name="PART_Track">
+                <!-- Thumb track -->
+                <Track x:Name="PART_Track" VerticalAlignment="Center">
                     <Track.Thumb>
                         <Thumb x:Name="Thumb"
-                               Width="{TemplateBinding MinHeight}"
-                               Height="{TemplateBinding MinHeight}"
+                               Width="4"
+                               Height="14"
+                               Margin="0"
                                VerticalAlignment="Center"
                                Focusable="False"
                                OverridesDefaultStyle="True"
@@ -83,13 +82,13 @@
         <Setter Property="Stylus.IsPressAndHoldEnabled" Value="false" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="MinHeight" Value="10" />
-        <Setter Property="MaxHeight" Value="10" />
-        <Setter Property="Height" Value="10" />
+        <Setter Property="MinHeight" Value="15" />
+        <Setter Property="MaxHeight" Value="15" />
+        <Setter Property="Height" Value="15" />
         <Setter Property="Minimum" Value="0" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="AutoToolTipPlacement" Value="None" />
-        <Setter Property="IsMoveToPointEnabled" Value="True" />
+        <Setter Property="IsMoveToPointEnabled" Value="False" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="SelectionStart" Value="0" />
         <Setter Property="SelectionEnd" Value="{Binding Path=Value, RelativeSource={RelativeSource Self}}" />

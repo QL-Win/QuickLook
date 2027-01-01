@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="QuickLook.Plugin.VideoViewer.ViewerPanel"
+<UserControl x:Class="QuickLook.Plugin.VideoViewer.ViewerPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -277,7 +277,7 @@
                         Maximum="{Binding ElementName=mediaElement, Path=MediaDuration}"
                         SmallChange="1"
                         Style="{StaticResource PositionSliderStyle}"
-                        Value="{Binding MediaPosition, ElementName=mediaElement}" />
+                        Value="{Binding MediaPosition, ElementName=mediaElement, Mode=OneWay}" />
             </DockPanel>
         </Grid>
         <Grid x:Name="volumeSliderLayer"
