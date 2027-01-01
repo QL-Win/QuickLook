@@ -32,8 +32,17 @@ public static class ProcessHelper
 
     public static void PerformAggressiveGC()
     {
+        // A full collect stops every thread for a few dozen milliseconds. Only
+        // do it when the process actually grew; below this threshold the normal
+        // generational GC is enough.
+        const long threshold = 512L * 1024 * 1024;
+
         // delay some time to make sure that all windows are closed
-        Task.Delay(2000).ContinueWith(t => GC.Collect(GC.MaxGeneration));
+        Task.Delay(2000).ContinueWith(_ =>
+        {
+            if (GC.GetTotalMemory(false) > threshold)
+                GC.Collect(GC.MaxGeneration);
+        });
     }
 
     public static bool IsRunningAsUWP()

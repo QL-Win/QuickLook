@@ -165,6 +165,27 @@ internal static class QuickLook
 {
     private const int MaxPath = 32767;
 
+    // One long-lived STA thread instead of a new thread per call: every Space
+    // press (and the focus monitor twice per second) used to create, start and
+    // join a thread just to talk to the shell.
+    private static readonly System.Collections.Concurrent.BlockingCollection<Action> _staQueue = new();
+    private static readonly Thread _staThread;
+
+    static QuickLook()
+    {
+        _staThread = new Thread(() =>
+        {
+            foreach (var work in _staQueue.GetConsumingEnumerable())
+                work();
+        })
+        {
+            IsBackground = true,
+            Name = "QuickLook STA worker",
+        };
+        _staThread.SetApartmentState(ApartmentState.STA);
+        _staThread.Start();
+    }
+
     [DllImport("QuickLook.Native32.dll", EntryPoint = "Init",
         CallingConvention = CallingConvention.Cdecl)]
     private static extern void Init_32();
@@ -242,8 +263,10 @@ internal static class QuickLook
             return string.Empty;
 
         StringBuilder sb = new(MaxPath);
-        // communicate with COM in a separate STA thread
-        var thread = new Thread(() =>
+
+        // communicate with COM on the shared STA thread
+        using var done = new ManualResetEventSlim(false);
+        _staQueue.Add(() =>
         {
             try
             {
@@ -258,10 +281,12 @@ internal static class QuickLook
             {
                 Debug.WriteLine(e);
             }
+            finally
+            {
+                done.Set();
+            }
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
+        done.Wait();
 
         var raw = sb.ToString();
         if (VirtualItemInfo.IsVirtual(raw))
