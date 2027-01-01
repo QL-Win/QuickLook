@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -52,6 +52,8 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     private DispatcherTimer _lyricTimer;
     private LrcLine[] _lyricLines;
     private MidiPlayer _midiPlayer;
+    private TrimPanel _trimPanel;
+    private string _currentPath;
     private Window _window;
 
     private bool _hasVideo;
@@ -59,6 +61,7 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     private bool _wasPlaying;
     private bool _shouldLoop;
     private bool _useHardwareAcceleration;
+    private bool _isTrimming;
     private readonly string _translationFile;
 
     public ViewerPanel(ContextObject context)
@@ -201,6 +204,55 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         }
     }
 
+    public void ToggleTrim(bool trimming)
+    {
+        _isTrimming = trimming;
+
+        // Keep the caption button state in sync when the panel closes itself
+        // (Replace/Export/Cancel), otherwise the next click is swallowed.
+        _context.IsTrimming = trimming;
+        videoControlContainer.IsHitTestVisible = !trimming;
+
+        if (trimming)
+        {
+            if (_trimPanel == null)
+            {
+                _trimPanel = new TrimPanel(_currentPath, mediaElement)
+                {
+                    TrimToggled = on => ToggleTrim(on),
+                    NotifyAction = (title, msg) =>
+                    {
+                        _context.Title = $"{title}: {msg}";
+                    },
+                    DisableDragAction = () => _isTrimming = true,
+                    EnableDragAction = () => _isTrimming = false,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    Visibility = Visibility.Visible,
+                };
+                Grid.SetZIndex(_trimPanel, 50);
+                ((Grid)mediaElement.Parent).Children.Add(_trimPanel);
+            }
+            else
+            {
+                _trimPanel.Visibility = Visibility.Visible;
+            }
+
+            videoControlContainer.Opacity = 0;
+
+            _trimPanel.EnterTrimMode();
+        }
+        else
+        {
+            if (_trimPanel != null)
+            {
+                _trimPanel.ExitTrimMode();
+                _trimPanel.Visibility = Visibility.Collapsed;
+            }
+
+            videoControlContainer.Opacity = 1;
+        }
+    }
+
     public void Dispose()
     {
         DetachKeyboardHandler();
@@ -211,6 +263,10 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         SettingHelper.Set("VolumeDouble", LinearVolume, "QuickLook.Plugin.VideoViewer");
         SettingHelper.Set("ShouldLoop", ShouldLoop, "QuickLook.Plugin.VideoViewer");
         SettingHelper.Set("UseHardwareAcceleration", UseHardwareAcceleration, "QuickLook.Plugin.VideoViewer");
+
+        // Trim panel first: it subscribes to the player and its timer reads it.
+        _trimPanel?.Dispose();
+        _trimPanel = null;
 
         try
         {
@@ -233,6 +289,10 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
 
     private void Panel_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        // Let the trim panel handle dragging instead of moving the window.
+        if (_isTrimming)
+            return;
+
         if (e.LeftButton == MouseButtonState.Pressed)
         {
             var wnd = Window.GetWindow(this);
@@ -254,6 +314,10 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         HasVideo = mediaElement.HasVideo;
         if (mediaElement.SpeedRatio != 1d)
             SyncPlaybackSpeed();
+
+        // MediaInfo reports cover art as a video stream, so only the player
+        // itself knows whether this file is really a video.
+        _context.CanTrim = HasVideo && FFmpegHelper.FindFFmpeg() != null;
 
         _context.IsBusy = false;
     }
@@ -597,6 +661,8 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     /// </summary>
     public void LoadAndPlay(string path, MediaInfoNative info)
     {
+        _currentPath = path;
+
         // Detect whether it is other playback formats
         if (!HasVideo)
         {
