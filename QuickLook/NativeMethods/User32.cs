@@ -28,6 +28,13 @@ internal static class User32
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern MessageBoxResult MessageBoxW(nint hWnd, string text, string caption, MessageBoxType type);
 
+    [DllImport("user32.dll")]
+    public static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetForegroundWindow(nint hWnd);
+
     [Flags]
     public enum MessageBoxType : uint
     {
