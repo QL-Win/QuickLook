@@ -19,6 +19,7 @@ using QuickLook.Common.Plugin;
 using QuickLook.MediaInfo;
 using QuickLook.MediaInfo.Core;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
@@ -28,6 +29,19 @@ namespace QuickLook.Plugin.VideoViewer;
 
 public sealed partial class Plugin : IViewer
 {
+    // VideoViewer has priority -3, so CanHandle runs on every previewed file.
+    // Recognising the common extensions up front avoids opening MediaInfo on
+    // .txt, .zip, .exe and company; anything else still goes through MediaInfo.
+    private static readonly HashSet<string> _knownMediaExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".3g2", ".3gp", ".aac", ".ac3", ".aif", ".aiff", ".amr", ".ape", ".asf", ".au",
+        ".avi", ".divx", ".dts", ".dvr-ms", ".f4v", ".flac", ".flv", ".it", ".m2t",
+        ".m2ts", ".m2v", ".m4a", ".m4b", ".m4v", ".mka", ".mkv", ".mod", ".mov",
+        ".mp3", ".mp4", ".mpe", ".mpeg", ".mpg", ".mts", ".mxf", ".oga", ".ogg",
+        ".ogv", ".opus", ".rm", ".rmvb", ".s3m", ".ts", ".vob", ".wav", ".webm",
+        ".wma", ".wmv", ".wv", ".wtv", ".xm", ".mid", ".midi",
+    };
+
     private static readonly MediaInfoNative _mediaInfo;
 
     private ViewerPanel _vp;
@@ -57,6 +71,9 @@ public sealed partial class Plugin : IViewer
     {
         if (!Directory.Exists(path))
         {
+            if (_knownMediaExtensions.Contains(Path.GetExtension(path)))
+                return true;
+
             try
             {
                 _mediaInfo.Open(path);
@@ -91,6 +108,10 @@ public sealed partial class Plugin : IViewer
     /// </summary>
     public void Prepare(string path, ContextObject context)
     {
+        // CanHandle may have answered from the extension list without opening
+        // MediaInfo: the window size, rotation and codec all come from it.
+        _mediaInfo.Open(path);
+
         string videoCodec = _mediaInfo.Get(StreamKind.Video, 0, "Format");
         if (!string.IsNullOrWhiteSpace(videoCodec)) // video
         {
