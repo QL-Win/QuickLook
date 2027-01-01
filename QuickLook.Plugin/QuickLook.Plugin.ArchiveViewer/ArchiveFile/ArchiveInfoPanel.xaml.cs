@@ -17,6 +17,10 @@
 
 using PureSharpCompress.Archives;
 using PureSharpCompress.Common;
+using PureSharpCompress.Compressors;
+using PureSharpCompress.Compressors.BZip2;
+using PureSharpCompress.Compressors.LZMA;
+using PureSharpCompress.Compressors.Xz;
 using PureSharpCompress.Readers;
 using QuickLook.Common.Annotations;
 using QuickLook.Common.ExtensionMethods;
@@ -136,6 +140,9 @@ public partial class ArchiveInfoPanel : UserControl, IDisposable, INotifyPropert
     {
         using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
+        // Name for content that is stored without one, e.g. "app.log" for "app.log.gz"
+        var defaultName = Path.GetFileNameWithoutExtension(path);
+
         // ReaderFactory is slow... so limit its usage
         if (path.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
             || path.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase)
@@ -152,7 +159,33 @@ public partial class ArchiveInfoPanel : UserControl, IDisposable, INotifyPropert
                 if (_disposed)
                     return;
                 LoadPercent = 100d * fileStream.Position / fileStream.Length;
-                ProcessByLevel(reader.Entry);
+                ProcessByLevel(reader.Entry, defaultName);
+            }
+        }
+        else if (OpenCompressedFile(path, fileStream) is { } content)
+        {
+            // Not an archive but a single compressed file. Its size is only known after reading it
+            using (content)
+            {
+                var buffer = new byte[81920];
+                var size = 0UL;
+                int read;
+
+                while ((read = content.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    if (_disposed)
+                        return;
+                    // BZip2Stream closes the file at the end
+                    if (fileStream.CanRead)
+                        LoadPercent = 100d * fileStream.Position / fileStream.Length;
+                    size += (ulong)read;
+                }
+
+                _fileEntries.Add(defaultName, new ArchiveFileEntry(defaultName, false, _fileEntries[string.Empty])
+                {
+                    Size = size,
+                    ModifiedDate = File.GetLastWriteTime(path)
+                });
             }
         }
         else
@@ -166,14 +199,36 @@ public partial class ArchiveInfoPanel : UserControl, IDisposable, INotifyPropert
                 if (_disposed)
                     return;
                 LoadPercent = 100d * fileStream.Position / fileStream.Length;
-                ProcessByLevel(entry);
+                ProcessByLevel(entry, defaultName);
             }
         }
     }
 
-    private void ProcessByLevel(IEntry entry)
+    private Stream OpenCompressedFile(string path, Stream stream)
     {
-        var pf = GetPathFragments(entry.Key);
+        switch (Path.GetExtension(path).ToLowerInvariant())
+        {
+            case ".bz2":
+                _type = "BZip2";
+                return new BZip2Stream(stream, CompressionMode.Decompress, true);
+
+            case ".lz":
+                _type = "LZip";
+                return new LZipStream(stream, CompressionMode.Decompress);
+
+            case ".xz":
+                _type = "XZ";
+                return new XZStream(stream);
+
+            default:
+                return null;
+        }
+    }
+
+    private void ProcessByLevel(IEntry entry, string defaultName)
+    {
+        var key = string.IsNullOrEmpty(entry.Key) ? defaultName : entry.Key;
+        var pf = GetPathFragments(key);
 
         // process folders. When entry is a directory, all fragments are folders.
         pf.Take(entry.IsDirectory ? pf.Length : pf.Length - 1)
@@ -197,7 +252,7 @@ public partial class ArchiveInfoPanel : UserControl, IDisposable, INotifyPropert
 
             _fileEntries.TryGetValue(GetDirectoryName(file), out var parent);
 
-            _fileEntries.Add(file, new ArchiveFileEntry(Path.GetFileName(entry.Key), false, parent)
+            _fileEntries.Add(file, new ArchiveFileEntry(Path.GetFileName(key), false, parent)
             {
                 Encrypted = entry.IsEncrypted,
                 Size = (ulong)entry.Size,

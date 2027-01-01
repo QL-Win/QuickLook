@@ -4,6 +4,7 @@
 
 ## 4.6.1
 
+- Fix preview of single `.gz`, `.bz2`, `.xz` and `.lz` files that are not tar archives
 - Fix GIF files staying locked during the preview, so they can be renamed and deleted
 - Fix animated PNG previews losing parts of the picture and never showing the last frame
 - Fix garbled characters in Markdown previews when UTF-8 without a BOM is ranked below a legacy encoding [#877](https://github.com/QL-Win/QuickLook/issues/877)
