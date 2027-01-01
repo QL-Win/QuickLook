@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -47,6 +47,7 @@ public partial class ViewerWindow : Window
     private static readonly ComCtl32.SubclassProc HitTestSubclass = NormalizeHitTestCoordinates;
 
     private Size _customWindowSize = Size.Empty;
+    private string _customWindowSizePath = string.Empty;
     private bool _ignoreNextWindowSizeChange;
     private string _path = string.Empty;
     private FileSystemWatcher _autoReloadWatcher;
