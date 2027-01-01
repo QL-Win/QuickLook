@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -210,8 +210,6 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         // old plugin use an int-typed "Volume" config key ranged from 0 to 100. Let's use a new one here.
         SettingHelper.Set("VolumeDouble", LinearVolume, "QuickLook.Plugin.VideoViewer");
         SettingHelper.Set("ShouldLoop", ShouldLoop, "QuickLook.Plugin.VideoViewer");
-        SettingHelper.Set("UseHardwareAcceleration", UseHardwareAcceleration, "QuickLook.Plugin.VideoViewer");
-
         try
         {
             // Close already disposes the graph and allocator on the player thread.
@@ -611,6 +609,19 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         }
 
         UpdateMeta(path, info);
+
+        // VP9 4:4:4 (Profile 1/3, RGB/gbrp) stays blank with hardware decoding.
+        // Use software for this file only. Do not persist the override: closing
+        // or reloading the preview picks the stored H/W preference again.
+        if (UseHardwareAcceleration && VideoDecodePolicy.RequiresSoftwareDecoding(
+                info?.Get(StreamKind.Video, 0, "Format"),
+                info?.Get(StreamKind.Video, 0, "Format_Profile"),
+                info?.Get(StreamKind.Video, 0, "ColorSpace"),
+                info?.Get(StreamKind.Video, 0, "ChromaSubsampling")))
+        {
+            UseHardwareAcceleration = false;
+            HardwareAccelerationModeChanged(false);
+        }
 
         // detect rotation
         _ = double.TryParse(info?.Get(StreamKind.Video, 0, "Rotation"), NumberStyles.Float, CultureInfo.InvariantCulture, out var rotation);
