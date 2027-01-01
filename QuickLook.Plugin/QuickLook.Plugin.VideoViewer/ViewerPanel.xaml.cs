@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -59,6 +59,18 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     private bool _wasPlaying;
     private bool _shouldLoop;
     private bool _useHardwareAcceleration;
+
+    // Slider dragging state for continuous audio scrubbing
+    private bool _isDraggingSlider;
+    private DateTime _lastSeekTime;
+    private const int SEEK_THROTTLE_MS = 33; // 30 FPS smooth scrubbing
+
+    // Wheel frame stepping
+    private long _frameTicks = TimeSpan.TicksPerSecond / 30;
+    private double _wheelBoost = 1;
+    private DateTime _lastWheelTime;
+    private bool? _wheelWasPlaying;
+    private DispatcherTimer _wheelResumeTimer;
     private readonly string _translationFile;
 
     public ViewerPanel(ContextObject context)
@@ -123,24 +135,96 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         buttonMute.Click += (_, _) => volumeSliderLayer.Visibility = Visibility.Visible;
         volumeSliderLayer.MouseDown += (_, _) => volumeSliderLayer.Visibility = Visibility.Collapsed;
 
+        // Continuous drag scrubbing with audio preview (macOS Quick Look style)
         sliderProgress.PreviewMouseDown += (_, e) =>
         {
+            if (e.ChangedButton != MouseButton.Left) return;
+
             _wasPlaying = mediaElement.IsPlaying;
-            mediaElement.Pause();
-        };
-        sliderProgress.PreviewMouseUp += (_, _) =>
-        {
-            if (_wasPlaying) mediaElement.Play();
-        };
+            _isDraggingSlider = true;
+            _lastSeekTime = DateTime.Now;
 
-        PreviewMouseWheel += (_, e) =>
-        {
-            if (playbackSpeedComboBox.IsDropDownOpen)
-                return;
+            // Capture mouse to allow drag outside slider bounds
+            Mouse.Capture(sliderProgress);
 
-            ChangeVolume(e.Delta / 120d * 0.04d);
+            // The template disables IsMoveToPointEnabled, so seek on click too.
+            // SetCurrentValue keeps the binding alive: assigning .Value removes it.
+            var ratio = Math.Max(0, Math.Min(1, e.GetPosition(sliderProgress).X / sliderProgress.ActualWidth));
+            var seek = sliderProgress.Minimum + (sliderProgress.Maximum - sliderProgress.Minimum) * ratio;
+            mediaElement.MediaPosition = (long)seek;
+            sliderProgress.SetCurrentValue(Slider.ValueProperty, seek);
+
+            // Keep playing for immediate audio feedback (don't pause)
             e.Handled = true;
         };
+
+        // Lost capture (Alt+Tab, another capture, a dialog) must end the drag,
+        // otherwise every later mouse move keeps seeking.
+        sliderProgress.LostMouseCapture += (_, _) =>
+        {
+            if (!_isDraggingSlider) return;
+
+            _isDraggingSlider = false;
+            if (_wasPlaying && !mediaElement.IsPlaying)
+                mediaElement.Play();
+            else if (!_wasPlaying && mediaElement.IsPlaying)
+                mediaElement.Pause();
+        };
+
+        sliderProgress.PreviewMouseMove += (sender, e) =>
+        {
+            if (!_isDraggingSlider) return;
+
+            if (sender is not Slider slider) return;
+
+            // Calculate new position based on mouse X coordinate
+            var position = e.GetPosition(slider);
+            var ratio = Math.Max(0, Math.Min(1, position.X / slider.ActualWidth));
+            var newValue = slider.Minimum + (slider.Maximum - slider.Minimum) * ratio;
+
+            // Throttle seeks to avoid overwhelming the media player
+            var now = DateTime.Now;
+            if ((now - _lastSeekTime).TotalMilliseconds > SEEK_THROTTLE_MS)
+            {
+                // Seek with audio - this provides the scrubbing sound
+                mediaElement.MediaPosition = (long)newValue;
+                _lastSeekTime = now;
+
+                // Play a tiny bit to hear audio at this position
+                if (!mediaElement.IsPlaying)
+                {
+                    mediaElement.Play();
+                }
+            }
+
+            // Update slider visual immediately for smooth tracking, without
+            // replacing the MediaPosition binding.
+            slider.SetCurrentValue(Slider.ValueProperty, newValue);
+
+            e.Handled = true;
+        };
+
+        sliderProgress.PreviewMouseUp += (_, e) =>
+        {
+            if (!_isDraggingSlider) return;
+
+            _isDraggingSlider = false;
+            Mouse.Capture(null); // Release mouse capture
+
+            // Resume playback state that was active before drag started
+            if (_wasPlaying && !mediaElement.IsPlaying)
+            {
+                mediaElement.Play();
+            }
+            else if (!_wasPlaying && mediaElement.IsPlaying)
+            {
+                mediaElement.Pause();
+            }
+
+            e.Handled = true;
+        };
+
+        PreviewMouseWheel += OnPreviewMouseWheel;
     }
 
     private partial void LoadAndInsertGlassLayer();
@@ -211,6 +295,9 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         SettingHelper.Set("VolumeDouble", LinearVolume, "QuickLook.Plugin.VideoViewer");
         SettingHelper.Set("ShouldLoop", ShouldLoop, "QuickLook.Plugin.VideoViewer");
         SettingHelper.Set("UseHardwareAcceleration", UseHardwareAcceleration, "QuickLook.Plugin.VideoViewer");
+
+        _wheelResumeTimer?.Stop();
+        _wheelResumeTimer = null;
 
         try
         {
@@ -440,6 +527,86 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         LinearVolume = Math.Max(0d, Math.Min(1d, LinearVolume + delta));
     }
 
+    private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (playbackSpeedComboBox.IsDropDownOpen)
+            return;
+
+        // Ctrl+wheel keeps the old volume behaviour; audio has no frames to step.
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || !HasVideo || _isDraggingSlider)
+        {
+            ChangeVolume(e.Delta / 120d * 0.04d);
+            e.Handled = true;
+            return;
+        }
+
+        // Wheel forward advances the video, wheel back rewinds.
+        StepFrame(e.Delta > 0 ? 1 : -1);
+        e.Handled = true;
+    }
+
+    private void StepFrame(int direction)
+    {
+        var now = DateTime.Now;
+
+        // Continuous scrolling accelerates the step: every notch within 300 ms
+        // multiplies it, capped so a long scroll does not jump across the file.
+        if ((now - _lastWheelTime).TotalMilliseconds > 300)
+            _wheelBoost = 1;
+        else
+            _wheelBoost = Math.Min(_wheelBoost * 1.5, 8);
+
+        _lastWheelTime = now;
+
+        // Pause while scrubbing, remember whether to resume afterwards.
+        if (_wheelWasPlaying == null)
+        {
+            _wheelWasPlaying = mediaElement.IsPlaying;
+            if (mediaElement.IsPlaying)
+                mediaElement.Pause();
+        }
+
+        var step = (long)(_frameTicks * Math.Round(_wheelBoost));
+        var target = mediaElement.MediaPosition + direction * step;
+        target = Math.Max(0, Math.Min(mediaElement.MediaDuration, target));
+        mediaElement.MediaPosition = target;
+
+        if (_wheelResumeTimer == null)
+        {
+            _wheelResumeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+            _wheelResumeTimer.Tick += WheelResumeTimer_Tick;
+        }
+
+        _wheelResumeTimer.Stop();
+        _wheelResumeTimer.Start();
+    }
+
+    private void WheelResumeTimer_Tick(object sender, EventArgs e)
+    {
+        _wheelResumeTimer?.Stop();
+
+        if (_wheelWasPlaying == true)
+            mediaElement.Play();
+
+        _wheelWasPlaying = null;
+        _wheelBoost = 1;
+    }
+
+    private static long ParseFrameTicks(MediaInfoNative info)
+    {
+        // FrameRate comes as "30.000" or "29.970 (30000/1001)".
+        var rate = info?.Get(StreamKind.Video, 0, "FrameRate");
+        if (!string.IsNullOrWhiteSpace(rate))
+        {
+            var head = rate.Split(' ')[0];
+            if (double.TryParse(head, NumberStyles.Float, CultureInfo.InvariantCulture, out var fps)
+                && fps > 1 && fps < 300)
+                return (long)(TimeSpan.TicksPerSecond / fps);
+        }
+
+        return TimeSpan.TicksPerSecond / 30;
+    }
+
     private void TogglePlayPause(object sender, EventArgs e)
     {
         if (mediaElement.IsPlaying)
@@ -611,6 +778,8 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         }
 
         UpdateMeta(path, info);
+
+        _frameTicks = ParseFrameTicks(info);
 
         // detect rotation
         _ = double.TryParse(info?.Get(StreamKind.Video, 0, "Rotation"), NumberStyles.Float, CultureInfo.InvariantCulture, out var rotation);
