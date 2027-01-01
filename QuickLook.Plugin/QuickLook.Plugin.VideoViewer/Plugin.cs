@@ -113,6 +113,9 @@ public sealed partial class Plugin : IViewer
             context.TitlebarAutoHide = true;
             context.Theme = Themes.Dark;
             context.TitlebarBlurVisibility = true;
+
+            // Trim needs FFmpeg; hide the button when it is not available.
+            context.CanTrim = FFmpegHelper.FindFFmpeg() != null;
         }
         else // audio
         {
@@ -136,6 +139,8 @@ public sealed partial class Plugin : IViewer
         context.ViewerContent = _vp;
 
         context.Title = $"{Path.GetFileName(path)}";
+
+        context.TrimToggled = trimming => _vp?.ToggleTrim(trimming);
 
         _vp.LoadAndPlay(path, _mediaInfo);
     }

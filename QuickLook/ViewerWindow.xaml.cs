@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -136,6 +136,12 @@ public partial class ViewerWindow : Window
             ViewWindowManager.GetInstance().ReloadPreview();
         };
 
+        buttonTrim.Click += (_, _) =>
+        {
+            ContextObject.IsTrimming = !ContextObject.IsTrimming;
+            ContextObject.TrimToggled?.Invoke(ContextObject.IsTrimming);
+        };
+
         buttonWindowStatus.Click += (_, _) =>
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
@@ -182,6 +188,7 @@ public partial class ViewerWindow : Window
         buttonOpenWith.ToolTip = TranslationHelper.Get("MW_OpenWithMenu");
         buttonShare.ToolTip = TranslationHelper.Get("MW_Share");
         buttonReload.ToolTip = TranslationHelper.Get("MW_Reload", failsafe: "Reload");
+        buttonTrim.ToolTip = TranslationHelper.Get("MW_Trim", failsafe: "Trim Media");
         buttonMore.ToolTip = TranslationHelper.Get("MW_More", failsafe: "More");
         moreItemReload.Header = TranslationHelper.Get("MW_Reload");
         moreItemCopyAsPath.Header = TranslationHelper.Get("InfoPanelMoreItem_CopyAsPath");

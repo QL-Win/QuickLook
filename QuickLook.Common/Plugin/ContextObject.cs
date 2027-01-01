@@ -41,11 +41,44 @@ public class ContextObject : INotifyPropertyChanged
     private object _viewerContent;
     private string _colorProfileName = null;
     private bool _isBlocked;
+    private bool _canTrim;
+    private bool _isTrimming;
 
     /// <summary>
     /// Get the instance of Viewer window.
     /// </summary>
     public object Source { get; set; }
+
+    /// <summary>
+    /// Request trim mode toggle. Plugin should subscribe to handle trim UI.
+    /// </summary>
+    public Action<bool> TrimToggled { get; set; }
+
+    /// <summary>
+    /// Get or set whether the current media supports trimming.
+    /// </summary>
+    public bool CanTrim
+    {
+        get => _canTrim;
+        set
+        {
+            _canTrim = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// Get or set whether trim mode is active.
+    /// </summary>
+    public bool IsTrimming
+    {
+        get => _isTrimming;
+        set
+        {
+            _isTrimming = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>
     /// Get or set the title of Viewer window.
@@ -257,6 +290,10 @@ public class ContextObject : INotifyPropertyChanged
 
         ColorProfileName = null;
         IsBlocked = false;
+
+        CanTrim = false;
+        IsTrimming = false;
+        TrimToggled = null;
     }
 
     [NotifyPropertyChangedInvocator]

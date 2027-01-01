@@ -1,0 +1,194 @@
+<UserControl x:Class="QuickLook.Plugin.VideoViewer.TrimPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:QuickLook.Plugin.VideoViewer"
+             x:Name="trimPanel"
+             mc:Ignorable="d"
+             Focusable="True"
+             PreviewKeyDown="TrimPanel_PreviewKeyDown">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <local:TimeTickToShortStringConverter x:Key="TimeTickToShortStringConverter" />
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Border Background="#FF1E1E1E" Padding="0,4,0,4">
+        <Grid Margin="8,0,8,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="40" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Row 0: Play button, Timeline Canvas, Time display -->
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Button x:Name="buttonPlayPauseTrim"
+                        Grid.Column="0"
+                        Width="32" Height="32"
+                        Margin="0,0,8,0"
+                        VerticalAlignment="Center"
+                        ToolTip="Play/Pause">
+                    <Button.Style>
+                        <Style BasedOn="{StaticResource ControlButtonStyle}" TargetType="Button">
+                            <Setter Property="Content" Value="&#xE768;" />
+                            <Setter Property="Foreground" Value="#EEE" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPlaying, ElementName=trimPanel}" Value="True">
+                                    <Setter Property="Content" Value="&#xE769;" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+
+                <Canvas Grid.Column="1" VerticalAlignment="Stretch" MinHeight="32">
+                    <Border x:Name="timelineTrack"
+                            Canvas.Left="0" Canvas.Top="13"
+                            Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Canvas}}"
+                            Height="6"
+                            Background="#33FFFFFF"
+                            CornerRadius="3" />
+                    <Border x:Name="selectionRegion"
+                            Canvas.Top="13"
+                            Height="6"
+                            Background="#FFD60A"
+                            CornerRadius="3" />
+                    <Rectangle x:Name="playheadLine"
+                               Canvas.Top="8"
+                               Width="2"
+                               Height="16"
+                               Fill="White"
+                               IsHitTestVisible="True"
+                               Cursor="SizeWE" />
+                    <Rectangle x:Name="handleStart"
+                               Canvas.Top="11"
+                               Width="4"
+                               Height="10"
+                               Cursor="SizeWE"
+                               Fill="#FFD60A"
+                               RadiusX="2" RadiusY="2" />
+                    <Rectangle x:Name="handleEnd"
+                               Canvas.Top="11"
+                               Width="4"
+                               Height="10"
+                               Cursor="SizeWE"
+                               Fill="#FFD60A"
+                               RadiusX="2" RadiusY="2" />
+                </Canvas>
+
+                <TextBlock Grid.Column="2"
+                           MinWidth="70"
+                           Margin="8,0,0,0"
+                           VerticalAlignment="Center"
+                           FontSize="11"
+                           Foreground="#EEE"
+                           TextAlignment="Center">
+                    <Run x:Name="timeCurrent" Text="00:00" />
+                    <Run Text="/" />
+                    <Run x:Name="timeTotal" Text="00:00" />
+                </TextBlock>
+            </Grid>
+
+            <!-- Row 1: Time labels under handles -->
+            <Grid Grid.Row="1" Height="14">
+                <TextBlock x:Name="labelStartTime"
+                           FontSize="10"
+                           Foreground="#FFD60A"
+                           Text="00:00" />
+                <TextBlock x:Name="labelEndTime"
+                           FontSize="10"
+                           Foreground="#FFD60A"
+                           Text="00:00"
+                           HorizontalAlignment="Right" />
+            </Grid>
+
+            <!-- Row 2: Progress bar + status -->
+            <Grid Grid.Row="2" Margin="0,2,0,2" x:Name="progressRow" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="statusText"
+                           Grid.Column="0"
+                           MinWidth="60"
+                           VerticalAlignment="Center"
+                           FontSize="10"
+                           Foreground="#AAA"
+                           Text="Starting..." />
+                <ProgressBar x:Name="progressBar"
+                             Grid.Column="1"
+                             Height="6"
+                             Minimum="0"
+                             Maximum="1"
+                             Value="0"
+                             Foreground="#FFD60A"
+                             Background="#333"
+                             BorderThickness="0" />
+            </Grid>
+
+            <!-- Row 3: Action buttons -->
+            <Grid Grid.Row="3" Margin="0,2,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0"
+                           VerticalAlignment="Center"
+                           FontSize="10"
+                           Foreground="{DynamicResource WindowTextForegroundAlternative}"
+                           Text="Drag the yellow handles to select a portion" />
+
+                <Button x:Name="buttonReplaceOriginal"
+                        Grid.Column="1"
+                        MinWidth="90"
+                        Margin="4,0"
+                        Padding="8,2"
+                        Background="#33FFD60A"
+                        BorderBrush="#FFD60A"
+                        BorderThickness="1"
+                        Content="Replace"
+                        FontSize="11"
+                        Foreground="#FFD60A"
+                        Cursor="Hand" />
+                <Button x:Name="buttonExportAs"
+                        Grid.Column="2"
+                        MinWidth="80"
+                        Margin="4,0"
+                        Padding="8,2"
+                        Background="#33FFFFFF"
+                        BorderBrush="#888"
+                        BorderThickness="1"
+                        Content="Export..."
+                        FontSize="11"
+                        Foreground="#EEE"
+                        Cursor="Hand" />
+                <Button x:Name="buttonCancelTrim"
+                        Grid.Column="3"
+                        MinWidth="60"
+                        Margin="4,0"
+                        Padding="8,2"
+                        Background="Transparent"
+                        BorderBrush="#888"
+                        BorderThickness="1"
+                        Content="Cancel"
+                        FontSize="11"
+                        Foreground="#EEE"
+                        Cursor="Hand" />
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

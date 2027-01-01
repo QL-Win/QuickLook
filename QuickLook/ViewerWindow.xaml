@@ -135,6 +135,12 @@
                             DockPanel.Dock="Right"
                             Style="{StaticResource CaptionButtonStyle}"
                             ToolTip="Reload" />
+                    <Button x:Name="buttonTrim"
+                            Content="&#xE93C;"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource CaptionButtonStyle}"
+                            ToolTip="Trim Media"
+                            Visibility="{Binding ContextObject.CanTrim, ElementName=mainWindow, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     <Button x:Name="buttonMore"
                             Content="&#xE712;"
                             DockPanel.Dock="Right"
