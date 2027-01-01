@@ -493,6 +493,8 @@ flowchart TB
 | <kbd>Wheel</kbd> | Zoom (images) |
 | <kbd>Ctrl</kbd>+<kbd>Wheel</kbd> | Zoom (PDFs and plain text) |
 | <kbd>Ctrl</kbd>+<kbd>0</kbd> | Reset text zoom |
+| <kbd>J</kbd> / <kbd>L</kbd> | Video: skip −5 / +5 seconds (when QuickLook is focused) |
+| <kbd>K</kbd> | Video: play / pause (when QuickLook is focused) |
 | <kbd>L-Click Drag</kbd> | Rotate 3D |
 | <kbd>M-Click Drag</kbd> | Pan 3D |
 

@@ -470,12 +470,21 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
             return;
 
         var modifiers = Keyboard.Modifiers;
+        var command = VideoPlaybackShortcuts.Resolve(e.Key.ToString(), modifiers != ModifierKeys.None, e.IsRepeat);
+
+        if (command != VideoPlaybackCommand.None)
+        {
+            ExecutePlaybackCommand(command);
+            e.Handled = true;
+            ShowViedoControlContainer(this, null);
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.Left or Key.Right when modifiers is ModifierKeys.Shift or ModifierKeys.Control:
                 var seconds = modifiers == ModifierKeys.Shift ? 5 : 30;
-                var delta = TimeSpan.FromSeconds(e.Key == Key.Left ? -seconds : seconds);
-                SeekTo((_midiPlayer?.PositionTicks ?? mediaElement.MediaPosition) + delta.Ticks);
+                SeekRelative(TimeSpan.FromSeconds(e.Key == Key.Left ? -seconds : seconds));
                 break;
             case Key.Home or Key.End when modifiers == ModifierKeys.None:
                 SeekTo(e.Key == Key.Home ? 0 : (long)sliderProgress.Maximum);
@@ -498,6 +507,44 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
 
         e.Handled = true;
         ShowViedoControlContainer(this, null);
+    }
+
+    // The global dispatcher forwards J/K/L here through
+    // Plugin.HandlePlaybackShortcut while the QuickLook window is focused.
+    public bool HandlePlaybackShortcut(string key)
+    {
+        if (playbackSpeedComboBox.IsDropDownOpen ||
+            (mediaElement?.Source == null && _midiPlayer == null))
+            return false;
+
+        var command = VideoPlaybackShortcuts.Resolve(key, hasModifiers: false, isRepeat: false);
+        if (command == VideoPlaybackCommand.None)
+            return false;
+
+        ExecutePlaybackCommand(command);
+        ShowViedoControlContainer(this, null);
+        return true;
+    }
+
+    private void ExecutePlaybackCommand(VideoPlaybackCommand command)
+    {
+        switch (command)
+        {
+            case VideoPlaybackCommand.SeekBackward:
+                SeekRelative(TimeSpan.FromSeconds(-VideoPlaybackShortcuts.SkipSeconds));
+                break;
+            case VideoPlaybackCommand.SeekForward:
+                SeekRelative(TimeSpan.FromSeconds(VideoPlaybackShortcuts.SkipSeconds));
+                break;
+            case VideoPlaybackCommand.TogglePlayPause:
+                buttonPlayPause.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                break;
+        }
+    }
+
+    private void SeekRelative(TimeSpan delta)
+    {
+        SeekTo((_midiPlayer?.PositionTicks ?? mediaElement.MediaPosition) + delta.Ticks);
     }
 
     private void SeekTo(long ticks)

@@ -80,6 +80,7 @@ public class ViewWindowManager : IDisposable
     private PendingPreparation _pendingPreparation;
     private ViewerWindow _viewerWindow;
     private bool _isReplacingFailedWindow;
+    private volatile bool _videoShortcutActive;
 
     internal ViewWindowManager()
     {
@@ -102,6 +103,15 @@ public class ViewWindowManager : IDisposable
     internal event Action PreviewDetached;
 
     internal bool IsPreviewVisible => _viewerWindow.IsVisible;
+
+    internal bool IsVideoShortcutActive => _videoShortcutActive;
+
+    private void UpdateVideoShortcutActive()
+    {
+        var window = _viewerWindow;
+        _videoShortcutActive = window != null && window.IsVisible
+            && window.Plugin is IPlaybackShortcutHandler;
+    }
 
     internal string InvokedPath => _invokedPath;
 
@@ -194,6 +204,7 @@ public class ViewWindowManager : IDisposable
         }
 
         InitNewViewerWindow();
+        UpdateVideoShortcutActive();
 
         PreviewDetached?.Invoke();
     }
@@ -716,6 +727,15 @@ public class ViewWindowManager : IDisposable
         _viewerWindow.ToggleFullscreen();
     }
 
+    internal void HandleVideoShortcut(string key)
+    {
+        if (!_viewerWindow.IsVisible)
+            return;
+
+        if (_viewerWindow.Plugin is IPlaybackShortcutHandler handler)
+            handler.HandlePlaybackShortcut(key);
+    }
+
     private void BeginShowNewWindow(string path, IViewer matchedPlugin)
     {
         BeginShowInWindow(_viewerWindow, path, matchedPlugin, path);
@@ -723,9 +743,14 @@ public class ViewWindowManager : IDisposable
 
     private void BeginShowInWindow(ViewerWindow window, string path, IViewer matchedPlugin, string fallbackPath)
     {
+        if (window == _viewerWindow)
+            _videoShortcutActive = false;
+
         window.UnloadPlugin();
 
         window.BeginShow(matchedPlugin, path, (failedPath, e) => CurrentPluginFailed(window, failedPath, fallbackPath, e));
+
+        UpdateVideoShortcutActive();
     }
 
     private void CurrentPluginFailed(ViewerWindow window, string path, string fallbackPath, ExceptionDispatchInfo e)
@@ -790,6 +815,7 @@ public class ViewWindowManager : IDisposable
     private void InitNewViewerWindow()
     {
         _viewerWindow = new ViewerWindow();
+        _viewerWindow.IsVisibleChanged += (_, _) => UpdateVideoShortcutActive();
         _viewerWindow.Closed += (sender, e) =>
         {
             if (ProcessHelper.IsShuttingDown())
@@ -805,6 +831,7 @@ public class ViewWindowManager : IDisposable
                 ReleasePreviousMaterializedFile();
             StopFocusMonitor();
             InitNewViewerWindow();
+            UpdateVideoShortcutActive();
             if (!_isReplacingFailedWindow)
                 PreviewClosed?.Invoke();
         };
