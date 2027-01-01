@@ -24,6 +24,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ZstdSharp;
 
 namespace QuickLook.Plugin.AppViewer.PackageParsers.Deb;
 
@@ -42,9 +43,11 @@ public class DebReader
 
     public void Open(string path)
     {
-        ArEntry[] ar = ArReader.Read(path);
-        var controlEntry = ar.Where(entry => entry.FileName.StartsWith("control.tar"))
-            .FirstOrDefault();
+        // The other large member, data.tar, holds the files to install and is not needed
+        static bool IsControl(string name) => name.StartsWith("control.tar");
+
+        ArEntry[] ar = ArReader.Read(path, IsControl);
+        var controlEntry = ar.FirstOrDefault(entry => IsControl(entry.FileName));
 
         if (controlEntry != null)
         {
@@ -66,7 +69,7 @@ public class DebReader
                             continue;
 
                         var split = line.Split([':'], 2);
-                        ControlDict.Add(split[0], split[1].Trim());
+                        ControlDict[split[0]] = split[1].Trim();
                     }
                 }
             }
@@ -90,7 +93,7 @@ public class DebReader
         {
             if (!entry.IsDirectory)
             {
-                if (entry.Key == "./control")
+                if (entry.Key is "./control" or "control")
                 {
                     using var reader = new StreamReader(entry.OpenEntryStream());
                     string content = reader.ReadToEnd();
@@ -139,7 +142,7 @@ public class DebReader
                 }
             case ZipCompressionMethod.ZStd:
                 {
-                    throw new NotSupportedException("Plugin NOT support deb with ZStd algorithm");
+                    return new DecompressionStream(stream);
                 }
         }
 

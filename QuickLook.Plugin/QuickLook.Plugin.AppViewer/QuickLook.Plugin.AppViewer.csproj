@@ -81,6 +81,7 @@
             <PrivateAssets>all</PrivateAssets>
             <ExcludeAssets>runtime</ExcludeAssets>
         </PackageReference>
+        <PackageReference Include="ZstdSharp.Port" Version="0.8.7" />
         <PackageReference Include="QuickLook.ApkReader" Version="2.1.0" />
         <PackageReference Include="QuickLook.DiscUtils" Version="1.0.0" />
         <PackageReference Include="QuickLook.RpmReader" Version="1.0.0" />
