@@ -1,13 +1,12 @@
-
+<div align="center">
+  
 <!-- Hero Section with Gradient Background Effect -->
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://user-images.githubusercontent.com/1687847/82130498-8c3eac80-97d4-11ea-9e88-372ab9c50295.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/QL-Win/QuickLook/85ff77ba333072e9bde3edb7f22e9c6ffe3ed981/QuickLook/Resources/app.svg">
   <img src="https://user-images.githubusercontent.com/1687847/82130498-8c3eac80-97d4-11ea-9e88-372ab9c50295.png" width="140" alt="QuickLook Logo">
 </picture>
 
 # QuickLook
-
-<div align="center">
 
 <h3>
   <img src="https://em-content.zobj.net/source/microsoft-teams/337/magic-wand_1fa84.png" width="25" height="25" />
