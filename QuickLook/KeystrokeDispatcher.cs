@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -41,6 +41,8 @@ internal class KeystrokeDispatcher : IDisposable
     private bool _spaceIsDown;
     private long _spaceHoldTick;
     private long _lastInvalidKeyPressTick;
+    private readonly HashSet<Keys> _heldVideoKeys = [];
+    private readonly HashSet<Keys> _consumedVideoKeys = [];
 
     private const long HOLD_TO_PREVIEW_DURATION = TimeSpan.TicksPerMillisecond * 750;
     private const long VALID_KEY_PRESS_DELAY = TimeSpan.TicksPerSecond * 1;
@@ -55,6 +57,7 @@ internal class KeystrokeDispatcher : IDisposable
             Keys.Up, Keys.Down, Keys.Left, Keys.Right,
             Keys.Enter, Keys.Space, Keys.Escape,
             Keys.F5, Keys.F11,
+            Keys.J, Keys.K, Keys.L,
         ];
     }
 
@@ -72,15 +75,15 @@ internal class KeystrokeDispatcher : IDisposable
 
     private void KeyDownEventHandler(object sender, KeyEventArgs e)
     {
-        CallViewWindowManagerInvokeRoutine(e, true);
+        e.Handled = CallViewWindowManagerInvokeRoutine(e, true);
     }
 
     private void KeyUpEventHandler(object sender, KeyEventArgs e)
     {
-        CallViewWindowManagerInvokeRoutine(e, false);
+        e.Handled = CallViewWindowManagerInvokeRoutine(e, false);
     }
 
-    private void CallViewWindowManagerInvokeRoutine(KeyEventArgs e, bool isKeyDown)
+    private bool CallViewWindowManagerInvokeRoutine(KeyEventArgs e, bool isKeyDown)
     {
         // Let editable controls handle their own input, including search-panel shortcuts
         // and password fields. A low-level hook runs before WPF routed key events, so
@@ -93,7 +96,7 @@ internal class KeystrokeDispatcher : IDisposable
             _spaceIsDown = false;
             _spaceHoldTick = 0L;
             _lastInvalidKeyPressTick = 0L;
-            return;
+            return false;
         }
 
         // skip invalid keys, but record the timestamp
@@ -101,23 +104,26 @@ internal class KeystrokeDispatcher : IDisposable
         {
             Debug.WriteLine($"Invalid keypress: key={e.KeyCode},down={isKeyDown}, time={_lastInvalidKeyPressTick}");
             _lastInvalidKeyPressTick = DateTime.Now.Ticks;
-            return;
+            return false;
         }
 
         // skip valid keys when modifiers are used
         if (isKeyDown && e.Modifiers != Keys.None)
-            return;
+            return false;
 
-        // skip if key is valid but too close after pressing an invalid key
-        if (DateTime.Now.Ticks - _lastInvalidKeyPressTick < VALID_KEY_PRESS_DELAY)
-            return;
+        // skip if key is valid but too close after pressing an invalid key.
+        // Video transport keys must never leak to Explorer's type-ahead just
+        // because the user typed or pressed something else a moment earlier.
+        var isVideoKey = e.KeyCode is Keys.J or Keys.K or Keys.L;
+        if (!isVideoKey && DateTime.Now.Ticks - _lastInvalidKeyPressTick < VALID_KEY_PRESS_DELAY)
+            return false;
         _lastInvalidKeyPressTick = 0L;
 
         // skip if user is holding Space (don't skip other valid keys)
         if (isKeyDown && e.KeyCode == Keys.Space)
         {
             if (_spaceIsDown)
-                return;
+                return false;
 
             _spaceHoldTick = DateTime.Now.Ticks;
         }
@@ -133,12 +139,13 @@ internal class KeystrokeDispatcher : IDisposable
         // call InvokeRoutine only when user pressed a key in a valid window, or
         // released a key which was pressed in a valid window, with an exception of Space which
         // must be hold for 750ms before releasing.
+        var handled = false;
         if (_isPreviewRequest)
         {
             if (isKeyDown || e.KeyCode != Keys.Space ||
                 DateTime.Now.Ticks - _spaceHoldTick >= HOLD_TO_PREVIEW_DURATION)
             {
-                InvokeRoutine(e.KeyCode, isKeyDown);
+                handled = InvokeRoutine(e.KeyCode, isKeyDown);
 
                 if (isKeyDown && e.KeyCode == Keys.Space)
                     _spaceIsDown = true;
@@ -151,11 +158,39 @@ internal class KeystrokeDispatcher : IDisposable
             _isPreviewRequest = false;
             _spaceIsDown = e.KeyCode != Keys.Space && _spaceIsDown;
         }
+
+        return handled;
     }
 
-    private void InvokeRoutine(Keys key, bool isKeyDown)
+    private bool InvokeRoutine(Keys key, bool isKeyDown)
     {
         Debug.WriteLine($"InvokeRoutine: key={key},down={isKeyDown}");
+
+        if (key is Keys.J or Keys.K or Keys.L)
+        {
+            if (!isKeyDown)
+            {
+                _heldVideoKeys.Remove(key);
+                return _consumedVideoKeys.Remove(key);
+            }
+
+            var isRepeat = !_heldVideoKeys.Add(key);
+
+            // J/K/L belong to the video player only while its QuickLook window
+            // is foreground. In Explorer they keep their normal type-ahead role.
+            if (!WindowHelper.IsForegroundWindowBelongToSelf())
+                return false;
+
+            if (!ViewWindowManager.GetInstance().IsVideoShortcutActive)
+                return false;
+
+            _consumedVideoKeys.Add(key);
+            if (isRepeat && key == Keys.K)
+                return true;
+
+            PipeServerManager.SendMessage(PipeMessages.VideoShortcut, key.ToString());
+            return true;
+        }
 
         if (isKeyDown)
         {
@@ -199,6 +234,8 @@ internal class KeystrokeDispatcher : IDisposable
                     break;
             }
         }
+
+        return false;
     }
 
     private void InstallKeyHook(KeyEventHandler downHandler, KeyEventHandler upHandler)

@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -38,6 +38,7 @@ public static class PipeMessages
     public const string Quit = "QuickLook.App.PipeMessages.Quit";
     public const string Fullscreen = "QuickLook.App.PipeMessages.Fullscreen";
     public const string Reload = "QuickLook.App.PipeMessages.Reload";
+    public const string VideoShortcut = "QuickLook.App.PipeMessages.VideoShortcut";
 }
 
 public class PipeServerManager : IDisposable
@@ -190,6 +191,12 @@ public class PipeServerManager : IDisposable
             case PipeMessages.Reload:
                 Application.Current.Dispatcher.BeginInvoke(
                     new Action(() => ViewWindowManager.GetInstance().ReloadPreview()),
+                    DispatcherPriority.Normal);
+                return false;
+
+            case PipeMessages.VideoShortcut:
+                Application.Current.Dispatcher.BeginInvoke(
+                    new Action(() => ViewWindowManager.GetInstance().HandleVideoShortcut(path)),
                     DispatcherPriority.Normal);
                 return false;
 

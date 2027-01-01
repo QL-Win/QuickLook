@@ -26,7 +26,7 @@ using System.Windows;
 
 namespace QuickLook.Plugin.VideoViewer;
 
-public sealed partial class Plugin : IViewer
+public sealed partial class Plugin : IViewer, IPlaybackShortcutHandler
 {
     private static readonly MediaInfoNative _mediaInfo;
 
@@ -146,5 +146,10 @@ public sealed partial class Plugin : IViewer
         _vp = null;
         _path = null;
         _context = null;
+    }
+
+    public bool HandlePlaybackShortcut(string key)
+    {
+        return _vp?.HandlePlaybackShortcut(key) == true;
     }
 }
