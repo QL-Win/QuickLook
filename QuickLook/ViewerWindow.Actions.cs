@@ -273,6 +273,14 @@ public partial class ViewerWindow
     internal void BeginShow(IViewer matchedPlugin, string path,
         Action<string, ExceptionDispatchInfo> exceptionHandler)
     {
+        // A size chosen for a previous file must not force the next file into it.
+        // Keep the custom size only when the same path is reloaded.
+        if (!string.Equals(_customWindowSizePath, path, StringComparison.OrdinalIgnoreCase))
+        {
+            _customWindowSizePath = path;
+            _customWindowSize = Size.Empty;
+        }
+
         _path = path;
         Plugin = matchedPlugin;
 
