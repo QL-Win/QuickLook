@@ -26,6 +26,8 @@ internal class FocusMonitor
 
     public bool IsRunning { get; private set; }
 
+    private int _generation;
+
     public void Start()
     {
         if (IsRunning)
@@ -33,31 +35,39 @@ internal class FocusMonitor
 
         IsRunning = true;
 
-        new Task(() =>
+        // Each run gets its own generation: a Stop() immediately followed by a
+        // Start() must not leave the previous loop alive.
+        var generation = ++_generation;
+
+        Task.Run(async () =>
         {
             var last = string.Empty;
 
-            while (IsRunning)
+            while (IsRunning && generation == _generation)
             {
-                Thread.Sleep(500);
+                await Task.Delay(500);
+                if (!IsRunning || generation != _generation)
+                    break;
 
                 if (NativeMethods.QuickLook.GetFocusedWindowType() ==
                     NativeMethods.QuickLook.FocusedWindowType.Invalid)
                     continue;
 
                 var path = NativeMethods.QuickLook.GetCurrentSelection();
-                if (IsRunning && !NativeMethods.VirtualItemInfo.IsSameItem(last, path))
+                if (IsRunning && generation == _generation
+                    && !NativeMethods.VirtualItemInfo.IsSameItem(last, path))
                 {
                     last = path;
                     PipeServerManager.SendMessage(PipeMessages.Switch, path);
                 }
             }
-        }).Start();
+        });
     }
 
     public void Stop()
     {
         IsRunning = false;
+        _generation++;
     }
 
     internal static FocusMonitor GetInstance()
