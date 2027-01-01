@@ -52,6 +52,8 @@ public sealed class PluginManager
         return _instance ??= new PluginManager();
     }
 
+    private static readonly object _matchLock = new();
+
     internal IViewer FindMatch(string path)
     {
         if (string.IsNullOrEmpty(path))
@@ -60,29 +62,34 @@ public sealed class PluginManager
         if (NativeMethods.VirtualItemInfo.IsVirtual(path))
             return DefaultPlugin.GetType().CreateInstance<IViewer>();
 
-        var matched = GetInstance()
-            .LoadedPlugins.FirstOrDefault(plugin =>
-            {
-                var can = false;
-                try
+        // FindMatch runs both on the UI thread (F5 / reload) and on the thread
+        // pool (preview): CanHandle implementations are not thread-safe.
+        lock (_matchLock)
+        {
+            var matched = GetInstance()
+                .LoadedPlugins.FirstOrDefault(plugin =>
                 {
-                    var timer = new Stopwatch();
-                    timer.Start();
+                    var can = false;
+                    try
+                    {
+                        var timer = new Stopwatch();
+                        timer.Start();
 
-                    can = plugin.CanHandle(path);
+                        can = plugin.CanHandle(path);
 
-                    timer.Stop();
-                    Debug.WriteLine($"{plugin.GetType()}: {can}, {timer.ElapsedMilliseconds}ms");
-                }
-                catch (Exception)
-                {
-                    // ignored
-                }
+                        timer.Stop();
+                        Debug.WriteLine($"{plugin.GetType()}: {can}, {timer.ElapsedMilliseconds}ms");
+                    }
+                    catch (Exception)
+                    {
+                        // ignored
+                    }
 
-                return can;
-            });
+                    return can;
+                });
 
-        return (matched ?? DefaultPlugin).GetType().CreateInstance<IViewer>();
+            return (matched ?? DefaultPlugin).GetType().CreateInstance<IViewer>();
+        }
     }
 
     /// <summary>
