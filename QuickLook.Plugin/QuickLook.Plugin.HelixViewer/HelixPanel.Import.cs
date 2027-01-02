@@ -22,7 +22,9 @@ using PcdSharp.Struct;
 using System;
 using System.IO;
 using System.Linq;
+using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 
 namespace QuickLook.Plugin.HelixViewer;
@@ -39,8 +41,16 @@ public partial class HelixPanel
             {
                 AssimpNative.Load();
 
-                var context = new AssimpContext();
-                var scene = context.ImportFile(_path, PostProcessSteps.Triangulate);
+                var extension = Path.GetExtension(_path);
+                var isGltf = extension.Equals(".glb", StringComparison.OrdinalIgnoreCase)
+                    || extension.Equals(".gltf", StringComparison.OrdinalIgnoreCase);
+                var steps = PostProcessSteps.Triangulate;
+                if (isGltf)
+                    steps |= PostProcessSteps.PreTransformVertices | PostProcessSteps.FlipUVs;
+
+                using var context = new AssimpContext();
+                var scene = context.ImportFile(_path, steps);
+                var models = new Model3DGroup();
 
                 foreach (var mesh in scene.Meshes)
                 {
@@ -49,16 +59,21 @@ public partial class HelixPanel
                         Positions = [.. mesh.Vertices.Select(v => new Point3D(v.X, v.Y, v.Z))],
                         TriangleIndices = [.. mesh.GetIndices()],
                     };
-                    var model = new GeometryModel3D()
+                    var material = isGltf ? CreateGltfMaterial(scene, mesh, geometry) : Materials.Gray;
+                    models.Children.Add(new GeometryModel3D
                     {
                         Geometry = geometry,
-                        Material = Materials.Gray,
-                    };
-
-                    modelVisual.Content = model;
+                        Material = material,
+                        BackMaterial = isGltf && scene.Materials[mesh.MaterialIndex].IsTwoSided ? material : null,
+                    });
                 }
+
+                if (models.Children.Count == 0)
+                    throw new InvalidDataException("The file contains no meshes to preview.");
+
+                modelVisual.Content = models;
             }
-            if (importerType == ImporterType.Extended_PCD)
+            else if (importerType == ImporterType.Extended_PCD)
             {
                 // Only support PCD files with PointXYZ format
                 // Not supported for Color or Intensity formats
@@ -159,6 +174,34 @@ public partial class HelixPanel
             errorInfo.Visibility = System.Windows.Visibility.Visible;
             viewer.Visibility = System.Windows.Visibility.Collapsed;
         }
+    }
+
+    private static System.Windows.Media.Media3D.Material CreateGltfMaterial(Scene scene, Mesh mesh, MeshGeometry3D geometry)
+    {
+        var material = scene.Materials[mesh.MaterialIndex];
+        if ((material.GetMaterialTexture(TextureType.BaseColor, 0, out var slot)
+                || material.GetMaterialTexture(TextureType.Diffuse, 0, out slot))
+            && mesh.HasTextureCoords(slot.UVIndex)
+            && scene.GetEmbeddedTexture(slot.FilePath) is { HasCompressedData: true } texture)
+        {
+            try
+            {
+                using var stream = new MemoryStream(texture.CompressedData, writable: false);
+                var image = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                geometry.TextureCoordinates = [.. mesh.TextureCoordinateChannels[slot.UVIndex].Select(uv => new Point(uv.X, uv.Y))];
+                return new DiffuseMaterial(new ImageBrush(image));
+            }
+            catch (Exception ex) when (ex is NotSupportedException or FileFormatException)
+            {
+                // Keep the mesh visible when WPF cannot decode the embedded image.
+            }
+        }
+
+        if (!material.HasColorDiffuse)
+            return Materials.Gray;
+
+        var color = material.ColorDiffuse;
+        return new DiffuseMaterial(new SolidColorBrush(Color.FromScRgb(color.A, color.R, color.G, color.B)));
     }
 }
 
