@@ -15,6 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -23,7 +24,10 @@ namespace QuickLook.Plugin.AppViewer.PackageParsers.Deb;
 
 public static class ArReader
 {
-    public static ArEntry[] Read(string filePath)
+    /// <summary>
+    /// Lists the members of an ar file, with the data of the members that <paramref name="needsData"/> accepts.
+    /// </summary>
+    public static ArEntry[] Read(string filePath, Predicate<string> needsData)
     {
         var entries = new List<ArEntry>();
 
@@ -41,7 +45,8 @@ public static class ArReader
             if (header.Length < 60)
                 break;
 
-            string name = Encoding.ASCII.GetString(header, 0, 16).Trim();
+            // GNU ar marks the end of the name with a slash
+            string name = Encoding.ASCII.GetString(header, 0, 16).Trim().TrimEnd('/');
             string sizeStr = Encoding.ASCII.GetString(header, 48, 10).Trim();
             string fmag = Encoding.ASCII.GetString(header, 58, 2);
             if (fmag != "`\n")
@@ -49,11 +54,11 @@ public static class ArReader
 
             long size = long.Parse(sizeStr);
 
-            byte[] data = br.ReadBytes((int)size);
+            long next = fs.Position + size;
+            byte[] data = needsData(name) ? br.ReadBytes((int)size) : [];
 
             // Completion alignment: ar file is evenly aligned
-            if (size % 2 != 0)
-                br.ReadByte();
+            fs.Position = next + size % 2;
 
             entries.Add(new ArEntry
             {
