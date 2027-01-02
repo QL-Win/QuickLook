@@ -17,6 +17,7 @@
 
 using Microsoft.Win32;
 using QuickLook.Common.Annotations;
+using QuickLook.Common.Commands;
 using QuickLook.Common.ExtensionMethods;
 using QuickLook.Common.Helpers;
 using QuickLook.Common.Plugin;
@@ -47,6 +48,10 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
     private ContextObject _contextObject;
     private Point? _dragInitPos;
     private Uri _imageSource;
+    private readonly KeyBinding _rotateRight;
+    private readonly KeyBinding _rotateLeft;
+    private Window _window;
+    private int _rotation;
     private bool _isZoomFactorFirstSet = true;
     private DateTime _lastZoomTime = DateTime.MinValue;
     private double _maxZoomFactor = 3d;
@@ -85,6 +90,19 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
 
         buttonBackgroundColour.Click += OnBackgroundColourOnClick;
 
+        _rotateRight = new KeyBinding(new RelayCommand(() => Rotate(90)), Key.R, ModifierKeys.Control);
+        _rotateLeft = new KeyBinding(new RelayCommand(() => Rotate(-90)), Key.R, ModifierKeys.Control | ModifierKeys.Shift);
+        Loaded += (_, _) =>
+        {
+            if (!EnableRotation)
+                return;
+
+            _window = Window.GetWindow(this);
+            _window?.InputBindings.Add(_rotateRight);
+            _window?.InputBindings.Add(_rotateLeft);
+        };
+        Unloaded += (_, _) => RemoveRotationShortcuts();
+
         SizeChanged += ImagePanel_SizeChanged;
         viewPanelImage.DoZoomToFit += (sender, e) => DoZoomToFit();
         viewPanelImage.ImageLoaded += (sender, e) => ContextObject.IsBusy = false;
@@ -122,6 +140,9 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
         Theme = ContextObject.Theme;
         CanvasTheme = LoadCanvasTheme();
     }
+
+    // Set before the panel is loaded. Other hosts, such as PdfViewer, redraw without the rotation
+    public bool EnableRotation { get; set; }
 
     public bool ZoomWithControlKey
     {
@@ -331,6 +352,7 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
 
     public void Dispose()
     {
+        RemoveRotationShortcuts();
         viewPanelImage?.Dispose();
         viewPanelImage = null;
     }
@@ -553,6 +575,23 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
         viewPanel.ScrollToVerticalOffset(point.Y);
     }
 
+    private void RemoveRotationShortcuts()
+    {
+        _window?.InputBindings.Remove(_rotateRight);
+        _window?.InputBindings.Remove(_rotateLeft);
+        _window = null;
+    }
+
+    private void Rotate(int degrees)
+    {
+        if (viewPanelImage.Source == null)
+            return;
+
+        _rotation = (_rotation + degrees + 360) % 360;
+        UpdateZoomToFitFactor();
+        ApplyZoom(ZoomToFit ? ZoomToFitFactor : ZoomFactor, false);
+    }
+
     public void DoZoomToFit()
     {
         // A thumbnail can arrive before layout. SizeChanged will fit it once the viewport has a size.
@@ -572,10 +611,12 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
             return;
         }
 
-        var factor = Math.Min(viewPanel.ActualWidth / viewPanelImage.Source.Width,
-            viewPanel.ActualHeight / viewPanelImage.Source.Height);
+        var width = viewPanelImage.Source.Width;
+        var height = viewPanelImage.Source.Height;
+        if (_rotation is 90 or 270)
+            (width, height) = (height, width);
 
-        ZoomToFitFactor = factor;
+        ZoomToFitFactor = Math.Min(viewPanel.ActualWidth / width, viewPanel.ActualHeight / height);
     }
 
     public void ResetZoom()
@@ -587,6 +628,10 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
     public void Zoom(double factor, bool suppressEvent = false, bool isToFit = false)
     {
         if (viewPanelImage?.Source == null)
+            return;
+
+        // fit can be below the manual minimum, so zooming out from there must not jump up to it
+        if (!isToFit && factor < ZoomFactor && ZoomFactor < MinZoomFactor)
             return;
 
         // pause when fit width
@@ -608,7 +653,15 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
                 ZoomToFit = false;
         }
 
-        factor = Math.Max(factor, MinZoomFactor);
+        ApplyZoom(factor, suppressEvent);
+    }
+
+    private void ApplyZoom(double factor, bool suppressEvent)
+    {
+        // the manual minimum must not stop large images from fitting
+        if (factor != ZoomToFitFactor || factor <= 0)
+            factor = Math.Max(factor, MinZoomFactor);
+
         factor = Math.Min(factor, MaxZoomFactor);
 
         ZoomFactor = factor;
@@ -617,7 +670,10 @@ public partial class ImagePanel : UserControl, INotifyPropertyChanged, IDisposab
             ? new Point(viewPanelImage.Source.Width / 2, viewPanelImage.Source.Height / 2)
             : Mouse.GetPosition(viewPanelImage);
 
-        viewPanelImage.LayoutTransform = new ScaleTransform(factor, factor);
+        var scale = new ScaleTransform(factor, factor);
+        viewPanelImage.LayoutTransform = _rotation == 0
+            ? scale
+            : new TransformGroup { Children = { scale, new RotateTransform(_rotation) } };
 
         viewPanel.InvalidateMeasure();
 

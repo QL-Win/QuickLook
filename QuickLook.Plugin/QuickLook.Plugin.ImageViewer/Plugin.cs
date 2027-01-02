@@ -252,7 +252,7 @@ public sealed partial class Plugin : IViewer, IMoreMenu
         if (WebHandler.TryView(path, extension, context, _metaWeb, out _ipWeb))
             return;
 
-        _ip = new ImagePanel(context, _meta);
+        _ip = new ImagePanel(context, _meta) { EnableRotation = true };
         var size = _meta.GetSize();
 
         context.ViewerContent = _ip;
